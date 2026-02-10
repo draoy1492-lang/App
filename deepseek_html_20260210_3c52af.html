@@ -1,0 +1,3399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Patwari Girdawari Pro</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        body, html { 
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        
+        #map { 
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1; 
+            background: #202124;
+        }
+        
+        .plot-label {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            font-weight: 800;
+            text-align: center;
+            white-space: nowrap;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .plot-id {
+            color: #ffff00;
+            font-size: 13px;
+            text-shadow: 
+                2px 2px 2px #000,
+                -1px -1px 2px #000,
+                1px -1px 2px #000,
+                -1px 1px 2px #000,
+                1px 1px 2px #000;
+            line-height: 1.2;
+        }
+
+        .crop-badge {
+            font-size: 10px;
+            color: #ffffff;
+            background: rgba(0,0,0,0.8);
+            padding: 2px 4px;
+            border-radius: 3px;
+            margin-top: 2px;
+            display: none;
+            text-shadow: 1px 1px 1px #000;
+            line-height: 1.3;
+            max-width: 90px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .crop-badge div {
+            margin: 1px 0;
+        }
+
+        .area-badge {
+            font-size: 9px;
+            color: #93c5fd;
+            background: rgba(0,0,0,0.7);
+            padding: 1px 4px;
+            border-radius: 4px;
+            margin-top: 1px;
+            display: none;
+            text-shadow: 1px 1px 1px #000;
+        }
+
+        .gps-pulse {
+            width: 20px;
+            height: 20px;
+            background: #3b82f6;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            animation: pulse-blue 2s infinite;
+            position: relative;
+        }
+        
+        .gps-pulse:after {
+            content: '';
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: white;
+            border-radius: 50%;
+            top: 6px;
+            left: 6px;
+        }
+        
+        @keyframes pulse-blue {
+            0% { 
+                transform: scale(0.95); 
+                box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); 
+            }
+            70% { 
+                transform: scale(1); 
+                box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); 
+            }
+            100% { 
+                transform: scale(0.95); 
+                box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); 
+            }
+        }
+
+        /* GPS Accuracy Circle */
+        .gps-accuracy-circle {
+            stroke-dasharray: 10, 5;
+            animation: dash-rotate 20s linear infinite;
+        }
+        
+        @keyframes dash-rotate {
+            0% { stroke-dashoffset: 100; }
+            100% { stroke-dashoffset: 0; }
+        }
+
+        .modal-slide-in {
+            transform: translateY(0) !important;
+            transition: transform 0.3s ease-out;
+        }
+
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .no-select {
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        .crop-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 8px;
+            border-radius: 16px;
+            font-size: 12px;
+            font-weight: 600;
+            margin: 2px;
+        }
+        .crop-chip-wheat { background: rgba(34, 197, 94, 0.2); color: #166534; border: 1px solid #22c55e; }
+        .crop-chip-mustard { background: rgba(234, 179, 8, 0.2); color: #854d0e; border: 1px solid #eab308; }
+        .crop-chip-sugarcane { background: rgba(22, 163, 74, 0.2); color: #14532d; border: 1px solid #16a34a; }
+        .crop-chip-bajra { background: rgba(139, 92, 246, 0.2); color: #5b21b6; border: 1px solid #8b5cf6; }
+        .crop-chip-chickpea { background: rgba(249, 115, 22, 0.2); color: #9a3412; border: 1px solid #f97316; }
+        .crop-chip-groundnut { background: rgba(132, 204, 22, 0.2); color: #3f6212; border: 1px solid #84cc16; }
+        .crop-chip-millet { background: rgba(6, 182, 212, 0.2); color: #155e75; border: 1px solid #06b6d4; }
+        .crop-chip-vegetables { background: rgba(244, 63, 94, 0.2); color: #9f1239; border: 1px solid #f43f5e; }
+        .crop-chip-fallow { background: rgba(148, 163, 184, 0.2); color: #475569; border: 1px solid #94a3b8; }
+
+        /* Switch Toggle */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 30px;
+        }
+        .switch input { 
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 22px;
+            width: 22px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider {
+            background-color: #3b82f6;
+        }
+        input:checked + .slider:before {
+            transform: translateX(30px);
+        }
+        
+        /* Glass panel effect */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Print styles for report */
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 15mm;
+            }
+            
+            body * {
+                visibility: hidden;
+            }
+            #printSection, #printSection * {
+                visibility: visible;
+            }
+            #printSection {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }
+            
+            /* Fix for PDF export */
+            .report-table {
+                border-collapse: collapse !important;
+                border: 1px solid #000 !important;
+            }
+            .report-table th, .report-table td {
+                border: 1px solid #000 !important;
+                padding: 6px !important;
+                line-height: 1.4 !important;
+            }
+            .report-table th {
+                background-color: #f0f0f0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+        
+        /* Vegetable input style */
+        .vegetable-input-container {
+            display: none;
+        }
+        .vegetable-input-container.active {
+            display: block;
+        }
+        
+        /* Multi-crop pattern */
+        .multi-crop-stripe {
+            background: repeating-linear-gradient(
+                45deg,
+                var(--crop1-color),
+                var(--crop1-color) 10px,
+                var(--crop2-color) 10px,
+                var(--crop2-color) 20px
+            );
+        }
+        
+        /* Animation for designer credit */
+        @keyframes slideIn {
+            0% { transform: translateY(20px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        
+        .designer-credit {
+            animation: slideIn 1s ease-out 0.5s both;
+        }
+        
+        /* Report table styling */
+        .report-table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-bottom: 20px;
+            font-size: 12px;
+        }
+        
+        .report-table th {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 8px;
+            text-align: left;
+            font-weight: bold;
+        }
+        
+        .report-table td {
+            border: 1px solid #dee2e6;
+            padding: 8px;
+        }
+        
+        .report-table tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+        
+        .report-table tr:hover {
+            background-color: #e9ecef;
+        }
+        
+        /* Remarks modal */
+        .remarks-textarea {
+            width: 100%;
+            min-height: 100px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            resize: vertical;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        
+        .remarks-display {
+            background-color: #f0f9ff;
+            border-left: 4px solid #3b82f6;
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #1e40af;
+        }
+        
+        /* Notification toast */
+        .notification-toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            transition: all 0.3s ease;
+        }
+        
+        /* Excel-like table styling */
+        .excel-table {
+            border: 2px solid #000 !important;
+            border-collapse: collapse !important;
+        }
+        
+        .excel-table th {
+            background-color: #f2f2f2 !important;
+            border: 1px solid #000 !important;
+            padding: 10px !important;
+            text-align: center !important;
+            font-weight: bold !important;
+        }
+        
+        .excel-table td {
+            border: 1px solid #000 !important;
+            padding: 8px !important;
+            vertical-align: top !important;
+        }
+        
+        .excel-table tr:nth-child(even) {
+            background-color: #f9f9f9 !important;
+        }
+        
+        /* Hindi font for print */
+        .hindi-text {
+            font-family: "Nirmala UI", "Mangal", "Arial Unicode MS", sans-serif !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 overflow-hidden text-slate-900 no-select">
+
+    <!-- SETUP PANEL -->
+    <div id="setupPanel" class="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center p-6 overflow-y-auto">
+        <div class="max-w-md w-full">
+            <div class="text-center mb-8">
+                <div class="inline-flex p-4 bg-blue-600 rounded-3xl mb-4 shadow-xl shadow-blue-200">
+                    <i class="fas fa-satellite text-white text-2xl"></i>
+                </div>
+                <h1 class="text-3xl font-black text-slate-900">Patwari Girdawari Pro</h1>
+                <p class="text-xs font-bold text-blue-600 uppercase tracking-widest mt-1">Enhanced Area Management</p>
+                <p class="text-sm text-blue-500 mt-2 designer-credit">Designed and crafted by Deepak</p>
+            </div>
+
+            <div class="space-y-4">
+                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase mb-2">
+                        <i class="fas fa-shapes mr-1"></i> Shapefile (.shp)
+                    </label>
+                    <input type="file" id="shpFile" accept=".shp" class="w-full text-xs font-bold text-slate-600">
+                </div>
+                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase mb-2">
+                        <i class="fas fa-database mr-1"></i> Database (.dbf)
+                    </label>
+                    <input type="file" id="dbfFile" accept=".dbf" class="w-full text-xs font-bold text-slate-600">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
+                        <label class="block text-[10px] text-slate-400 mb-1">Mustil Column</label>
+                        <input type="text" id="mCol" placeholder="e.g., MURABA_NO" value="MURABA_NO" 
+                               class="w-full text-sm font-bold outline-none bg-transparent">
+                    </div>
+                    <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
+                        <label class="block text-[10px] text-slate-400 mb-1">Killa Column</label>
+                        <input type="text" id="kCol" placeholder="e.g., KILLA_NO" value="KILLA_NO" 
+                               class="w-full text-sm font-bold outline-none bg-transparent">
+                    </div>
+                </div>
+
+                <!-- Area Columns -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
+                        <label class="block text-[10px] text-slate-400 mb-1">Kanal Column (Kanal_R)</label>
+                        <input type="text" id="kanalCol" placeholder="e.g., Kanal_R" value="Kanal_R" 
+                               class="w-full text-sm font-bold outline-none bg-transparent">
+                    </div>
+                    <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
+                        <label class="block text-[10px] text-slate-400 mb-1">Marla Column (Marla_R)</label>
+                        <input type="text" id="marlaCol" placeholder="e.g., Marla_R" value="Marla_R" 
+                               class="w-full text-sm font-bold outline-none bg-transparent">
+                    </div>
+                </div>
+
+                <!-- Load Saved Project -->
+                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase mb-2">
+                        <i class="fas fa-folder-open mr-1"></i> Load Saved Project (Optional)
+                    </label>
+                    <input type="file" id="projectFile" accept=".json" class="w-full text-xs font-bold text-slate-600">
+                    <p class="text-xs text-slate-500 mt-2">Load previously saved survey data (.json)</p>
+                </div>
+
+                <button onclick="startApp()" id="startBtn" class="w-full bg-blue-600 text-white font-black py-5 rounded-2xl shadow-xl shadow-blue-200 hover:bg-blue-700 transition-all flex justify-center items-center">
+                    <span id="btnText">Launch Survey Map</span>
+                    <div id="loadingSpinner" class="loading-spinner ml-3 hidden"></div>
+                </button>
+
+                <p class="text-[10px] text-center text-slate-400 px-4 mt-3">
+                    <i class="fas fa-info-circle mr-1"></i> Multi-crop support with Southern Haryana crops
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAP CONTAINER -->
+    <div id="map"></div>
+
+    <!-- TOP INFO BAR -->
+    <div id="topBar" class="fixed top-6 left-4 right-4 z-[1000] hidden flex gap-3">
+        <div class="glass-panel rounded-2xl p-3 flex-1">
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-bold text-slate-500">Survey Progress</div>
+                    <div class="text-xl font-black text-indigo-600" id="surveyCount">0/0</div>
+                </div>
+                <div class="text-right">
+                    <div class="text-xs font-bold text-slate-500">Total Area</div>
+                    <div class="text-sm font-black text-emerald-600" id="totalArea">0 K 0 M</div>
+                </div>
+            </div>
+        </div>
+        <button onclick="showLegend()" class="glass-panel rounded-2xl p-3 w-12 flex items-center justify-center">
+            <i class="fas fa-key text-indigo-600 text-lg"></i>
+        </button>
+    </div>
+
+    <!-- LEGEND PANEL -->
+    <div id="legendPanel" class="fixed top-20 left-4 z-[1000] hidden glass-panel rounded-2xl p-4 w-64">
+        <div class="flex justify-between items-center mb-3">
+            <h3 class="font-black text-slate-800 text-sm flex items-center">
+                <i class="fas fa-key mr-2"></i> Legend
+            </h3>
+            <button onclick="hideLegend()" class="text-slate-400 hover:text-slate-600">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div id="legendContent" class="space-y-2 max-h-64 overflow-y-auto custom-scrollbar pr-2"></div>
+    </div>
+
+    <!-- ACTION BAR -->
+    <div id="actionBar" class="fixed bottom-6 left-4 right-4 z-[1000] hidden grid grid-cols-5 gap-2">
+        <button onclick="showLegend()" class="p-3 bg-white text-slate-700 rounded-2xl shadow-lg font-bold flex flex-col items-center justify-center border border-slate-200 active:bg-slate-100">
+            <i class="fas fa-key text-lg mb-1"></i>
+            <span class="text-xs">Legend</span>
+        </button>
+        <button onclick="locateUser()" class="p-3 bg-white text-blue-700 rounded-2xl shadow-lg font-bold flex flex-col items-center justify-center border border-blue-100 active:bg-blue-50">
+            <i class="fas fa-location-crosshairs text-lg mb-1"></i>
+            <span class="text-xs">Locate</span>
+        </button>
+        <button onclick="showTools()" class="p-3 bg-white text-purple-700 rounded-2xl shadow-lg font-bold flex flex-col items-center justify-center border border-purple-100 active:bg-purple-50">
+            <i class="fas fa-tools text-lg mb-1"></i>
+            <span class="text-xs">Tools</span>
+        </button>
+        <button onclick="exportKML()" class="p-3 bg-emerald-500 text-white rounded-2xl shadow-lg font-bold flex flex-col items-center justify-center shadow-emerald-200 active:bg-emerald-600">
+            <i class="fas fa-download text-lg mb-1"></i>
+            <span class="text-xs">Export</span>
+        </button>
+        <button onclick="saveProject()" class="p-3 bg-blue-500 text-white rounded-2xl shadow-lg font-bold flex flex-col items-center justify-center shadow-blue-200 active:bg-blue-600">
+            <i class="fas fa-save text-lg mb-1"></i>
+            <span class="text-xs">Save</span>
+        </button>
+    </div>
+
+    <!-- CROP SELECTION MODAL WITH MULTI-CROP TOGGLE -->
+    <div id="cropModal" class="fixed inset-0 z-[2000] hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeModal()"></div>
+        <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-[2rem] p-6 transition-transform transform translate-y-full duration-300 max-h-[90vh] overflow-y-auto custom-scrollbar" id="modalContent">
+            <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6"></div>
+            
+            <div class="flex justify-between items-end mb-6">
+                <div>
+                    <p class="text-xs font-bold text-slate-400 uppercase tracking-wide">Selected Plot</p>
+                    <h2 id="modalTitle" class="text-3xl font-black text-slate-900 leading-none mt-1">--</h2>
+                    <p id="plotAreaInfo" class="text-sm text-blue-600 font-bold mt-2">Calculating area...</p>
+                </div>
+                <div id="singleCropBadge" class="bg-green-50 text-green-700 px-3 py-1 rounded-lg text-xs font-bold uppercase hidden">Single Crop</div>
+                <div id="multiCropBadge" class="bg-purple-50 text-purple-700 px-3 py-1 rounded-lg text-xs font-bold uppercase hidden">Multi-Crop</div>
+            </div>
+
+            <!-- Remarks Display -->
+            <div id="remarksDisplay" class="mb-4 p-3 bg-blue-50 rounded-lg hidden">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-xs font-bold text-blue-700">Remarks:</span>
+                    <button onclick="editRemarks()" class="text-xs text-blue-500 hover:text-blue-700">
+                        <i class="fas fa-edit"></i> Edit
+                    </button>
+                </div>
+                <div id="remarksTextDisplay" class="text-xs text-blue-800"></div>
+            </div>
+
+            <!-- Multi-Crop Toggle -->
+            <div class="mb-6 p-4 bg-slate-50 rounded-xl">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <p class="text-sm font-bold text-slate-700">Multi-Crop Mode</p>
+                        <p class="text-xs text-slate-500">Enable to add multiple crops with separate areas</p>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="multiCropToggle" onchange="toggleMultiCropMode()">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Current Crops Display (Only in Multi-Crop Mode) -->
+            <div id="currentCrops" class="mb-6 p-4 bg-slate-50 rounded-xl hidden">
+                <h4 class="text-sm font-bold text-slate-700 mb-2">Current Crops:</h4>
+                <div id="cropsList" class="space-y-2"></div>
+                <div id="totalCropArea" class="mt-3 text-xs text-slate-600 font-bold text-center"></div>
+            </div>
+
+            <!-- Vegetable Input Box (Hidden by default) -->
+            <div id="vegetableInputContainer" class="mb-4 p-4 bg-rose-50 border border-rose-200 rounded-xl hidden">
+                <div class="flex justify-between items-center mb-2">
+                    <label class="text-sm font-bold text-rose-700">Enter Vegetable Name:</label>
+                    <button onclick="cancelVegetableInput()" class="text-xs text-rose-600">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <input type="text" id="vegetableNameInput" 
+                       class="w-full p-3 border border-rose-300 rounded-lg text-sm"
+                       placeholder="e.g., Carrot, Tomato, Potato, Onion, etc.">
+                <div class="mt-2 flex gap-2">
+                    <button onclick="confirmVegetable()" class="flex-1 py-2 bg-rose-500 text-white text-sm font-bold rounded-lg">
+                        <i class="fas fa-check mr-1"></i> Confirm
+                    </button>
+                    <button onclick="cancelVegetableInput()" class="flex-1 py-2 text-rose-500 text-sm font-bold border border-rose-300 rounded-lg">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+
+            <!-- Add Crop Section -->
+            <div id="cropInputSection" class="mb-6 p-4 bg-blue-50 rounded-xl">
+                <h4 id="cropSectionTitle" class="text-sm font-bold text-slate-700 mb-3">Select Crop</h4>
+                
+                <!-- Single Crop Mode - Auto area -->
+                <div id="singleCropSection">
+                    <div class="grid grid-cols-3 gap-2 mb-4">
+                        <button onclick="selectSingleCrop('गेहूं')" class="h-20 bg-amber-50 border-2 border-amber-100 rounded-xl flex flex-col items-center justify-center active:bg-amber-100 transition-colors">
+                            <span class="text-xl mb-1">🌾</span>
+                            <span class="text-xs font-bold text-amber-900">गेहूं</span>
+                            <span class="text-xs text-amber-700">Wheat</span>
+                        </button>
+                        <button onclick="selectSingleCrop('सरसों')" class="h-20 bg-yellow-50 border-2 border-yellow-100 rounded-xl flex flex-col items-center justify-center active:bg-yellow-100 transition-colors">
+                            <span class="text-xl mb-1">🌼</span>
+                            <span class="text-xs font-bold text-yellow-900">सरसों</span>
+                            <span class="text-xs text-yellow-700">Mustard</span>
+                        </button>
+                        <button onclick="selectSingleCrop('गन्ना')" class="h-20 bg-green-50 border-2 border-green-100 rounded-xl flex flex-col items-center justify-center active:bg-green-100 transition-colors">
+                            <span class="text-xl mb-1">🎋</span>
+                            <span class="text-xs font-bold text-green-900">गन्ना</span>
+                            <span class="text-xs text-green-700">Sugarcane</span>
+                        </button>
+                        <button onclick="selectSingleCrop('बाजरा')" class="h-20 bg-purple-50 border-2 border-purple-100 rounded-xl flex flex-col items-center justify-center active:bg-purple-100 transition-colors">
+                            <span class="text-xl mb-1">🌾</span>
+                            <span class="text-xs font-bold text-purple-900">बाजरा</span>
+                            <span class="text-xs text-purple-700">Pearl Millet</span>
+                        </button>
+                        <button onclick="selectSingleCrop('चना')" class="h-20 bg-orange-50 border-2 border-orange-100 rounded-xl flex flex-col items-center justify-center active:bg-orange-100 transition-colors">
+                            <span class="text-xl mb-1">🌱</span>
+                            <span class="text-xs font-bold text-orange-900">चना</span>
+                            <span class="text-xs text-orange-700">Chickpea</span>
+                        </button>
+                        <button onclick="selectSingleCrop('मूंगफली')" class="h-20 bg-lime-50 border-2 border-lime-100 rounded-xl flex flex-col items-center justify-center active:bg-lime-100 transition-colors">
+                            <span class="text-xl mb-1">🥜</span>
+                            <span class="text-xs font-bold text-lime-900">मूंगफली</span>
+                            <span class="text-xs text-lime-700">Groundnut</span>
+                        </button>
+                        <button onclick="selectSingleCrop('ज्वार')" class="h-20 bg-cyan-50 border-2 border-cyan-100 rounded-xl flex flex-col items-center justify-center active:bg-cyan-100 transition-colors">
+                            <span class="text-xl mb-1">🌾</span>
+                            <span class="text-xs font-bold text-cyan-900">ज्वार</span>
+                            <span class="text-xs text-cyan-700">Sorghum</span>
+                        </button>
+                        <button onclick="selectVegetable()" class="h-20 bg-rose-50 border-2 border-rose-100 rounded-xl flex flex-col items-center justify-center active:bg-rose-100 transition-colors">
+                            <span class="text-xl mb-1">🥦</span>
+                            <span class="text-xs font-bold text-rose-900">सब्जियां</span>
+                            <span class="text-xs text-rose-700">Vegetables</span>
+                        </button>
+                        <button onclick="selectSingleCrop('खाली')" class="h-20 bg-slate-100 border-2 border-slate-200 rounded-xl flex flex-col items-center justify-center active:bg-slate-200 transition-colors">
+                            <span class="text-xl mb-1">⭕</span>
+                            <span class="text-xs font-bold text-slate-600">खाली</span>
+                            <span class="text-xs text-slate-500">Fallow</span>
+                        </button>
+                    </div>
+                    
+                    <!-- Auto-calculated area display -->
+                    <div id="autoAreaDisplay" class="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-center hidden">
+                        <div class="text-xs text-emerald-700 mb-1">Auto-filled area:</div>
+                        <div class="text-lg font-black text-emerald-800" id="autoAreaValue">0 Kanal 0 Marla</div>
+                        <div class="text-xs text-emerald-600 mt-1">Based on Kanal_R/Marla_R data</div>
+                    </div>
+                </div>
+
+                <!-- Multi-Crop Mode - Manual area input -->
+                <div id="multiCropSection" class="hidden">
+                    <div class="grid grid-cols-3 gap-2 mb-4">
+                        <button onclick="selectCropForMulti('गेहूं')" class="h-20 bg-amber-50 border-2 border-amber-100 rounded-xl flex flex-col items-center justify-center active:bg-amber-100 transition-colors">
+                            <span class="text-xl mb-1">🌾</span>
+                            <span class="text-xs font-bold text-amber-900">गेहूं</span>
+                            <span class="text-xs text-amber-700">Wheat</span>
+                        </button>
+                        <button onclick="selectCropForMulti('सरसों')" class="h-20 bg-yellow-50 border-2 border-yellow-100 rounded-xl flex flex-col items-center justify-center active:bg-yellow-100 transition-colors">
+                            <span class="text-xl mb-1">🌼</span>
+                            <span class="text-xs font-bold text-yellow-900">सरसों</span>
+                            <span class="text-xs text-yellow-700">Mustard</span>
+                        </button>
+                        <button onclick="selectCropForMulti('गन्ना')" class="h-20 bg-green-50 border-2 border-green-100 rounded-xl flex flex-col items-center justify-center active:bg-green-100 transition-colors">
+                            <span class="text-xl mb-1">🎋</span>
+                            <span class="text-xs font-bold text-green-900">गन्ना</span>
+                            <span class="text-xs text-green-700">Sugarcane</span>
+                        </button>
+                        <button onclick="selectCropForMulti('बाजरा')" class="h-20 bg-purple-50 border-2 border-purple-100 rounded-xl flex flex-col items-center justify-center active:bg-purple-100 transition-colors">
+                            <span class="text-xl mb-1">🌾</span>
+                            <span class="text-xs font-bold text-purple-900">बाजरा</span>
+                            <span class="text-xs text-purple-700">Pearl Millet</span>
+                        </button>
+                        <button onclick="selectCropForMulti('चना')" class="h-20 bg-orange-50 border-2 border-orange-100 rounded-xl flex flex-col items-center justify-center active:bg-orange-100 transition-colors">
+                            <span class="text-xl mb-1">🌱</span>
+                            <span class="text-xs font-bold text-orange-900">चना</span>
+                            <span class="text-xs text-orange-700">Chickpea</span>
+                        </button>
+                        <button onclick="selectCropForMulti('मूंगफली')" class="h-20 bg-lime-50 border-2 border-lime-100 rounded-xl flex flex-col items-center justify-center active:bg-lime-100 transition-colors">
+                            <span class="text-xl mb-1">🥜</span>
+                            <span class="text-xs font-bold text-lime-900">मूंगफली</span>
+                            <span class="text-xs text-lime-700">Groundnut</span>
+                        </button>
+                        <button onclick="selectCropForMulti('ज्वार')" class="h-20 bg-cyan-50 border-2 border-cyan-100 rounded-xl flex flex-col items-center justify-center active:bg-cyan-100 transition-colors">
+                            <span class="text-xl mb-1">🌾</span>
+                            <span class="text-xs font-bold text-cyan-900">ज्वार</span>
+                            <span class="text-xs text-cyan-700">Sorghum</span>
+                        </button>
+                        <button onclick="selectVegetableForMulti()" class="h-20 bg-rose-50 border-2 border-rose-100 rounded-xl flex flex-col items-center justify-center active:bg-rose-100 transition-colors">
+                            <span class="text-xl mb-1">🥦</span>
+                            <span class="text-xs font-bold text-rose-900">सब्जियां</span>
+                            <span class="text-xs text-rose-700">Vegetables</span>
+                        </button>
+                        <button onclick="selectCropForMulti('खाली')" class="h-20 bg-slate-100 border-2 border-slate-200 rounded-xl flex flex-col items-center justify-center active:bg-slate-200 transition-colors">
+                            <span class="text-xl mb-1">⭕</span>
+                            <span class="text-xs font-bold text-slate-600">खाली</span>
+                            <span class="text-xs text-slate-500">Fallow</span>
+                        </button>
+                    </div>
+
+                    <!-- Manual Area Input -->
+                    <div class="mb-4">
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-sm font-bold text-slate-700">Enter area for this crop:</label>
+                            <button onclick="suggestRemainingArea()" class="text-xs text-indigo-600 font-bold">
+                                <i class="fas fa-magic mr-1"></i>Fill Remaining
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-500 mb-1">Kanal</label>
+                                <input type="number" id="manualKanal" min="0" step="1" 
+                                       class="w-full p-3 border border-slate-300 rounded-lg text-center font-bold text-lg">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-500 mb-1">Marla</label>
+                                <input type="number" id="manualMarla" min="0" max="19" step="1" 
+                                       class="w-full p-3 border border-slate-300 rounded-lg text-center font-bold text-lg">
+                            </div>
+                        </div>
+                        <div class="text-xs text-slate-500 mt-2 text-center">
+                            1 Acre = 8 Kanal = 160 Marla
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="addMultiCrop()" class="py-3 bg-blue-500 text-white font-bold text-sm rounded-xl">
+                            <i class="fas fa-plus mr-2"></i>Add Crop
+                        </button>
+                        <button onclick="clearMultiCrops()" class="py-3 text-red-500 font-bold text-sm border border-red-200 rounded-xl">
+                            <i class="fas fa-times mr-2"></i>Clear All
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="savePlotData()" class="py-3 bg-emerald-500 text-white font-bold text-sm rounded-xl">
+                    <i class="fas fa-save mr-2"></i>Save Plot
+                </button>
+                <button onclick="closeModal()" class="py-3 text-slate-500 font-bold text-sm border border-slate-200 rounded-xl">
+                    <i class="fas fa-times mr-2"></i>Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOOLS MODAL -->
+    <div id="toolsModal" class="fixed inset-0 z-[2000] hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeTools()"></div>
+        <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-[2rem] p-6">
+            <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6"></div>
+            
+            <h2 class="text-2xl font-black text-slate-900 mb-6">Tools</h2>
+            
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="downloadSurveyReport()" class="p-4 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-bold flex flex-col items-center">
+                    <i class="fas fa-file-excel text-xl mb-2"></i>
+                    <span class="text-sm">Excel Report</span>
+                </button>
+                <button onclick="exportPDFReport()" class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-800 font-bold flex flex-col items-center">
+                    <i class="fas fa-file-pdf text-xl mb-2"></i>
+                    <span class="text-sm">PDF Report</span>
+                </button>
+                <button onclick="saveProject()" class="p-4 bg-blue-50 border border-blue-200 rounded-xl text-blue-800 font-bold flex flex-col items-center">
+                    <i class="fas fa-save text-xl mb-2"></i>
+                    <span class="text-sm">Save Project</span>
+                </button>
+                <button onclick="loadProject()" class="p-4 bg-green-50 border border-green-200 rounded-xl text-green-800 font-bold flex flex-col items-center">
+                    <i class="fas fa-folder-open text-xl mb-2"></i>
+                    <span class="text-sm">Load Project</span>
+                </button>
+                <button onclick="clearGPSLocation()" class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-800 font-bold flex flex-col items-center">
+                    <i class="fas fa-times-circle text-xl mb-2"></i>
+                    <span class="text-sm">Clear GPS</span>
+                </button>
+                <button onclick="showRemarksModal()" class="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 font-bold flex flex-col items-center">
+                    <i class="fas fa-comment-alt text-xl mb-2"></i>
+                    <span class="text-sm">Remarks</span>
+                </button>
+                <button onclick="showHelp()" class="p-4 bg-indigo-50 border border-indigo-200 rounded-xl text-indigo-800 font-bold flex flex-col items-center">
+                    <i class="fas fa-question-circle text-xl mb-2"></i>
+                    <span class="text-sm">Help</span>
+                </button>
+                <button onclick="clearAllData()" class="p-4 bg-purple-50 border border-purple-200 rounded-xl text-purple-800 font-bold flex flex-col items-center">
+                    <i class="fas fa-trash-alt text-xl mb-2"></i>
+                    <span class="text-sm">Clear All</span>
+                </button>
+            </div>
+            
+            <button onclick="closeTools()" class="w-full py-3 mt-6 text-slate-500 font-bold text-sm border border-slate-200 rounded-xl">
+                Close
+            </button>
+        </div>
+    </div>
+
+    <!-- REMARKS MODAL -->
+    <div id="remarksModal" class="fixed inset-0 z-[2000] hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeRemarksModal()"></div>
+        <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-[2rem] p-6 max-h-[90vh] overflow-y-auto">
+            <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6"></div>
+            
+            <h2 class="text-2xl font-black text-slate-900 mb-4">Remarks</h2>
+            <p class="text-sm text-slate-600 mb-4">Add remarks for plot: <span id="remarksPlotId" class="font-bold"></span></p>
+            
+            <textarea id="remarksTextArea" class="remarks-textarea" placeholder="Enter remarks here..."></textarea>
+            
+            <div class="grid grid-cols-2 gap-2 mt-6">
+                <button onclick="saveRemarks()" class="py-3 bg-blue-500 text-white font-bold text-sm rounded-xl">
+                    <i class="fas fa-save mr-2"></i>Save Remarks
+                </button>
+                <button onclick="closeRemarksModal()" class="py-3 text-slate-500 font-bold text-sm border border-slate-200 rounded-xl">
+                    <i class="fas fa-times mr-2"></i>Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRINTABLE SURVEY REPORT (HIDDEN BY DEFAULT) -->
+    <div id="printReport" class="hidden">
+        <div id="printSection" class="p-8 bg-white">
+            <div class="text-center mb-8 border-b pb-4">
+                <h1 class="text-3xl font-bold text-gray-800">Patwari Girdawari Report</h1>
+                <p class="text-gray-600">Generated: <span id="reportDate"></span></p>
+                <p class="text-gray-600">Total Plots: <span id="reportTotalPlots"></span> | Surveyed Plots: <span id="reportSurveyedPlots"></span></p>
+                <p class="text-gray-500 text-sm mt-2">Designed and crafted by Deepak</p>
+            </div>
+            
+            <div class="mb-8">
+                <h2 class="text-xl font-bold text-gray-800 mb-4">Plot-wise Survey Details</h2>
+                <div id="reportTable" class="overflow-x-auto">
+                    <!-- Table will be generated here -->
+                </div>
+            </div>
+            
+            <div>
+                <h2 class="text-xl font-bold text-gray-800 mb-4">Crop-wise Summary</h2>
+                <div id="cropSummary" class="overflow-x-auto">
+                    <!-- Crop summary will be generated here -->
+                </div>
+            </div>
+            
+            <div class="mt-8 pt-4 border-t text-sm text-gray-500">
+                <p>Report generated by Patwari Girdawari Pro</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- LIBRARIES -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.8.0/proj4.js"></script>
+    <script src="https://unpkg.com/shapefile@0.6.6/dist/shapefile.min.js"></script>
+
+    <script>
+        // CONFIG
+        proj4.defs('EPSG:32643', '+proj=utm +zone=43 +datum=WGS84 +units=m +no_defs');
+        const toWGS84 = proj4('EPSG:32643', 'EPSG:4326');
+        
+        let map;
+        let geoLayer;
+        let labelsLayer;
+        let satelliteLayer;
+        let activeSatelliteLayer;
+        
+        // Data structure
+        let data = {};
+        let plotAreas = {}; // Calculated areas for each plot from polygon
+        let originalAreas = {}; // Original areas from Kanal_R and Marla_R columns
+        let currentPlotId = null;
+        let selectedCropType = null;
+        let labelPositions = {};
+        let isMultiCropMode = false;
+        let selectedSingleCrop = null;
+        let allPlotsData = {}; // Store all plot data including original areas
+        let vegetableName = null;
+        let isVegetableMode = false;
+        let currentVegetableCrop = null; // 'सब्जियां' or null
+        
+        // GPS variables
+        let gpsMarker = null;
+        let gpsCircle = null;
+        
+        // Store project configuration
+        let projectConfig = {
+            mCol: '',
+            kCol: '',
+            kanalCol: '',
+            marlaCol: '',
+            fileName: '',
+            timestamp: ''
+        };
+        
+        // Tile layers
+        const tileLayers = {
+            googleSatellite: {
+                url: 'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+                options: {
+                    attribution: '© Google',
+                    maxZoom: 22,
+                    subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+                }
+            }
+        };
+
+        // Crop colors and names in Hindi and English - UPDATED COLORS: wheat = green, mustard = yellow
+        const cropConfig = {
+            'गेहूं': { 
+                color: '#22c55e',  // Green for wheat
+                hindi: 'गेहूं', 
+                english: 'Wheat', 
+                class: 'crop-chip-wheat',
+                emoji: '🌾'
+            },
+            'सरसों': { 
+                color: '#eab308',  // Yellow for mustard
+                hindi: 'सरसों', 
+                english: 'Mustard', 
+                class: 'crop-chip-mustard',
+                emoji: '🌼'
+            },
+            'गन्ना': { 
+                color: '#16a34a',  // Dark green
+                hindi: 'गन्ना', 
+                english: 'Sugarcane', 
+                class: 'crop-chip-sugarcane',
+                emoji: '🎋'
+            },
+            'बाजरा': { 
+                color: '#8b5cf6', 
+                hindi: 'बाजरा', 
+                english: 'Pearl Millet', 
+                class: 'crop-chip-bajra',
+                emoji: '🌾'
+            },
+            'चना': { 
+                color: '#f97316', 
+                hindi: 'चना', 
+                english: 'Chickpea', 
+                class: 'crop-chip-chickpea',
+                emoji: '🌱'
+            },
+            'मूंगफली': { 
+                color: '#84cc16', 
+                hindi: 'मूंगफली', 
+                english: 'Groundnut', 
+                class: 'crop-chip-groundnut',
+                emoji: '🥜'
+            },
+            'ज्वार': { 
+                color: '#06b6d4', 
+                hindi: 'ज्वार', 
+                english: 'Sorghum', 
+                class: 'crop-chip-millet',
+                emoji: '🌾'
+            },
+            'सब्जियां': { 
+                color: '#f43f5e', 
+                hindi: 'सब्जियां', 
+                english: 'Vegetables', 
+                class: 'crop-chip-vegetables',
+                emoji: '🥦',
+                isVegetable: true
+            },
+            'खाली': { 
+                color: '#94a3b8', 
+                hindi: 'खाली', 
+                english: 'Fallow', 
+                class: 'crop-chip-fallow',
+                emoji: '⭕'
+            }
+        };
+
+        // Area conversion constants
+        const AREA_CONSTANTS = {
+            SQ_METERS_PER_ACRE: 4046.86,
+            KANAL_PER_ACRE: 8,
+            MARLA_PER_ACRE: 160,
+            MARLA_PER_KANAL: 20
+        };
+
+        // 1. START APP
+        async function startApp() {
+            const shp = document.getElementById('shpFile').files[0];
+            const dbf = document.getElementById('dbfFile').files[0];
+            const projectFile = document.getElementById('projectFile').files[0];
+            
+            const mKey = document.getElementById('mCol').value.trim() || 'MURABA_NO';
+            const kKey = document.getElementById('kCol').value.trim() || 'KILLA_NO';
+            const kanalKey = document.getElementById('kanalCol').value.trim() || 'Kanal_R';
+            const marlaKey = document.getElementById('marlaCol').value.trim() || 'Marla_R';
+
+            if (!shp || !dbf) {
+                alert("Please select both Shapefile (.shp) and Database (.dbf) files");
+                return;
+            }
+
+            const btnText = document.getElementById('btnText');
+            const spinner = document.getElementById('loadingSpinner');
+            const startBtn = document.getElementById('startBtn');
+            
+            btnText.textContent = "Processing files...";
+            spinner.classList.remove('hidden');
+            startBtn.disabled = true;
+            
+            try {
+                // Store project configuration
+                projectConfig = {
+                    mCol: mKey,
+                    kCol: kKey,
+                    kanalCol: kanalKey,
+                    marlaCol: marlaKey,
+                    fileName: shp.name.replace('.shp', ''),
+                    timestamp: new Date().toISOString()
+                };
+                
+                // Read Shapefile
+                const bufShp = await shp.arrayBuffer();
+                const bufDbf = await dbf.arrayBuffer();
+                const source = await shapefile.open(bufShp, bufDbf);
+
+                let features = [];
+                let res;
+                while (!(res = await source.read()).done) {
+                    let f = res.value;
+                    
+                    // Transform coordinates
+                    f.geometry.coordinates = transformCoordinates(f.geometry.coordinates);
+                    
+                    // Create Plot ID
+                    const p = f.properties;
+                    const mustil = p[mKey] || p[mKey.toUpperCase()] || p[mKey.toLowerCase()] || '?';
+                    const killa = p[kKey] || p[kKey.toUpperCase()] || p[kKey.toLowerCase()] || '?';
+                    const id = `${mustil}//${killa}`;
+                    
+                    f.properties._id = id;
+                    
+                    // Store original area from Kanal_R and Marla_R columns
+                    let originalKanal = 0;
+                    let originalMarla = 0;
+                    
+                    // Try different case variations
+                    const kanalVal = p[kanalKey] || p[kanalKey.toUpperCase()] || p[kanalKey.toLowerCase()] || 0;
+                    const marlaVal = p[marlaKey] || p[marlaKey.toUpperCase()] || p[marlaKey.toLowerCase()] || 0;
+                    
+                    // Convert to numbers
+                    originalKanal = parseFloat(kanalVal) || 0;
+                    originalMarla = parseFloat(marlaVal) || 0;
+                    
+                    // Normalize marla (0-19)
+                    if (originalMarla >= 20) {
+                        originalKanal += Math.floor(originalMarla / 20);
+                        originalMarla = originalMarla % 20;
+                    }
+                    
+                    // Store original area
+                    originalAreas[id] = {
+                        kanal: Math.floor(originalKanal),
+                        marla: Math.round(originalMarla),
+                        totalMarla: (originalKanal * 20) + originalMarla,
+                        source: 'Kanal_R/Marla_R'
+                    };
+                    
+                    // Store all plot data for reporting
+                    allPlotsData[id] = {
+                        mustil: mustil,
+                        killa: killa,
+                        originalArea: originalAreas[id] || null,
+                        surveyedData: null,
+                        remarks: ''
+                    };
+                    
+                    // Calculate polygon area
+                    const areaM2 = calculatePolygonArea(f.geometry.coordinates);
+                    const areaConverted = convertArea(areaM2);
+                    plotAreas[id] = areaConverted;
+                    f.properties._area = areaConverted;
+                    
+                    features.push(f);
+                }
+
+                // Load project data if provided
+                if (projectFile) {
+                    await loadProjectData(projectFile);
+                }
+                
+                // Switch Views
+                document.getElementById('setupPanel').classList.add('hidden');
+                document.getElementById('actionBar').classList.remove('hidden');
+                document.getElementById('actionBar').classList.add('grid');
+                document.getElementById('topBar').classList.remove('hidden');
+                document.getElementById('topBar').classList.add('flex');
+                
+                // Initialize Map
+                initMap(features);
+
+                btnText.textContent = "Launch Survey Map";
+                spinner.classList.add('hidden');
+
+                // Show summary
+                const plotsWithOriginalArea = Object.keys(originalAreas).length;
+                if (plotsWithOriginalArea > 0) {
+                    showNotification(`${plotsWithOriginalArea} plots have area data from Kanal_R/Marla_R`);
+                }
+                
+                // Show loaded data summary
+                const surveyedPlots = Object.keys(data).filter(id => data[id] && data[id].crops && data[id].crops.length > 0).length;
+                if (surveyedPlots > 0) {
+                    showNotification(`Loaded ${surveyedPlots} previously surveyed plots`);
+                }
+
+            } catch (error) {
+                console.error("Error loading files:", error);
+                alert("Error loading files. Please check file format.");
+                btnText.textContent = "Try Again";
+                spinner.classList.add('hidden');
+            } finally {
+                startBtn.disabled = false;
+            }
+        }
+
+        // Load project data from JSON file
+        async function loadProjectData(projectFile) {
+            try {
+                const text = await projectFile.text();
+                const projectData = JSON.parse(text);
+                
+                // Validate project data structure
+                if (projectData.data && projectData.allPlotsData && projectData.projectConfig) {
+                    data = projectData.data;
+                    allPlotsData = projectData.allPlotsData;
+                    projectConfig = projectData.projectConfig;
+                    
+                    // Update plot labels for loaded data
+                    showNotification(`Project loaded: ${projectConfig.fileName || 'Unknown'}`);
+                    return true;
+                } else {
+                    showNotification("Invalid project file format", "error");
+                    return false;
+                }
+            } catch (error) {
+                console.error("Error loading project:", error);
+                showNotification("Error loading project file", "error");
+                return false;
+            }
+        }
+
+        function transformCoordinates(coords) {
+            if (typeof coords[0] === 'number') {
+                return toWGS84.forward(coords);
+            } else if (Array.isArray(coords[0])) {
+                return coords.map(transformCoordinates);
+            }
+            return coords;
+        }
+
+        // Calculate polygon area in square meters
+        function calculatePolygonArea(coordinates) {
+            if (!coordinates || !coordinates[0]) return 0;
+            
+            const ring = coordinates[0];
+            let area = 0;
+            const n = ring.length;
+            
+            if (n < 3) return 0;
+            
+            // Using spherical law of cosines for area calculation
+            const R = 6378137; // Earth's radius in meters
+            
+            for (let i = 0; i < n; i++) {
+                const [lon1, lat1] = ring[i];
+                const [lon2, lat2] = ring[(i + 1) % n];
+                
+                area += (toRadians(lon2) - toRadians(lon1)) * 
+                        (2 + Math.sin(toRadians(lat1)) + Math.sin(toRadians(lat2)));
+            }
+            
+            area = Math.abs(area * R * R / 2.0);
+            return area;
+        }
+
+        function toRadians(degrees) {
+            return degrees * Math.PI / 180;
+        }
+
+        // Convert square meters to Kanal and Marla (round Marla to whole number)
+        function convertArea(areaM2) {
+            const acres = areaM2 / AREA_CONSTANTS.SQ_METERS_PER_ACRE;
+            const totalMarla = acres * AREA_CONSTANTS.MARLA_PER_ACRE;
+            const kanal = Math.floor(totalMarla / AREA_CONSTANTS.MARLA_PER_KANAL);
+            const marla = Math.round(totalMarla % AREA_CONSTANTS.MARLA_PER_KANAL);
+            
+            return {
+                acres: parseFloat(acres.toFixed(3)),
+                kanal: kanal,
+                marla: marla,
+                totalMarla: totalMarla,
+                source: 'Polygon Calculation'
+            };
+        }
+
+        // 2. INITIALIZE MAP
+        function initMap(features) {
+            if (map) {
+                map.remove();
+                map = null;
+            }
+            
+            map = L.map('map', {
+                zoomControl: true,
+                zoomSnap: 0.5,
+                zoomDelta: 1,
+                touchZoom: true,
+                scrollWheelZoom: true,
+                doubleClickZoom: true,
+                boxZoom: true,
+                dragging: true
+            });
+            
+            map.setView([28.5, 76.5], 13); // Centered on Southern Haryana
+            
+            // Add satellite layer
+            satelliteLayer = L.tileLayer(tileLayers.googleSatellite.url, tileLayers.googleSatellite.options).addTo(map);
+            activeSatelliteLayer = tileLayers.googleSatellite.url;
+            
+            // Add features
+            addFeaturesToMap(features);
+            
+            // Fit bounds
+            if (features.length > 0 && geoLayer) {
+                const bounds = geoLayer.getBounds();
+                if (bounds.isValid()) {
+                    map.fitBounds(bounds, { padding: [50, 50], maxZoom: 18 });
+                }
+            }
+            
+            // Update stats
+            updateStats();
+            updateLegend();
+        }
+
+        function addFeaturesToMap(features) {
+            if (geoLayer) map.removeLayer(geoLayer);
+            if (labelsLayer) map.removeLayer(labelsLayer);
+            
+            labelPositions = {};
+            labelsLayer = L.layerGroup().addTo(map);
+            
+            geoLayer = L.geoJSON(features, {
+                style: function(feature) {
+                    return getPolygonStyle(feature.properties._id);
+                },
+                onEachFeature: function(feature, layer) {
+                    const id = feature.properties._id;
+                    
+                    // Calculate label position
+                    const labelPos = calculateLabelPosition(feature.geometry.coordinates);
+                    if (labelPos) {
+                        labelPositions[id] = labelPos;
+                        addPlotLabel(id, labelPos);
+                    }
+                    
+                    // Click event
+                    layer.on('click', function(e) {
+                        currentPlotId = id;
+                        openModal(id);
+                        
+                        // Highlight clicked polygon
+                        geoLayer.eachLayer(function(l) {
+                            l.setStyle(getPolygonStyle(l.feature.properties._id));
+                        });
+                        
+                        layer.setStyle({
+                            weight: 4,
+                            color: '#ff0000',
+                            fillOpacity: 0.3
+                        });
+                    });
+                }
+            }).addTo(map);
+            
+            // Update labels for existing data
+            Object.keys(data).forEach(plotId => {
+                updatePlotLabel(plotId);
+            });
+        }
+
+        function getPolygonStyle(plotId) {
+            const plotData = data[plotId];
+            let color = '#3b82f6';
+            let fillOpacity = 0.1;
+            let fillColor = color;
+            
+            if (plotData && plotData.crops && plotData.crops.length > 0) {
+                // Use color of first crop, or special color for multi-crop
+                if (plotData.crops.length === 1) {
+                    const cropType = plotData.crops[0].type;
+                    color = cropConfig[cropType]?.color || '#3b82f6';
+                    fillOpacity = 0.4;
+                    fillColor = color;
+                } else {
+                    // For 2 crops: create stripe pattern
+                    if (plotData.crops.length === 2) {
+                        const crop1Color = cropConfig[plotData.crops[0].type]?.color || '#3b82f6';
+                        const crop2Color = cropConfig[plotData.crops[1].type]?.color || '#8b5cf6';
+                        
+                        // Create a stripe pattern using CSS linear-gradient
+                        // Note: Leaflet doesn't directly support CSS gradients, so we'll create a pattern
+                        // For now, we'll use a blend of both colors
+                        color = '#ffffff';
+                        fillOpacity = 0.5;
+                        // Create a mixed color for 2 crops
+                        fillColor = blendColors(crop1Color, crop2Color, 0.5);
+                    } else {
+                        // For more than 2 crops, use purple
+                        color = '#8b5cf6';
+                        fillOpacity = 0.4;
+                        fillColor = color;
+                    }
+                }
+            }
+            
+            return {
+                color: color,
+                weight: 2,
+                opacity: 0.8,
+                fillOpacity: fillOpacity,
+                fillColor: fillColor
+            };
+        }
+
+        // Helper function to blend two colors
+        function blendColors(color1, color2, weight) {
+            // Convert hex to RGB
+            function hexToRgb(hex) {
+                const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+                return result ? {
+                    r: parseInt(result[1], 16),
+                    g: parseInt(result[2], 16),
+                    b: parseInt(result[3], 16)
+                } : {r: 0, g: 0, b: 0};
+            }
+            
+            // Convert RGB to hex
+            function rgbToHex(r, g, b) {
+                return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+            }
+            
+            const rgb1 = hexToRgb(color1);
+            const rgb2 = hexToRgb(color2);
+            
+            const r = Math.round(rgb1.r * weight + rgb2.r * (1 - weight));
+            const g = Math.round(rgb1.g * weight + rgb2.g * (1 - weight));
+            const b = Math.round(rgb1.b * weight + rgb2.b * (1 - weight));
+            
+            return rgbToHex(r, g, b);
+        }
+
+        function calculateLabelPosition(coordinates) {
+            if (!coordinates || !coordinates[0]) return null;
+            
+            const ring = coordinates[0];
+            let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
+            
+            ring.forEach(coord => {
+                const [lng, lat] = coord;
+                if (lat < minLat) minLat = lat;
+                if (lat > maxLat) maxLat = lat;
+                if (lng < minLng) minLng = lng;
+                if (lng > maxLng) maxLng = lng;
+            });
+            
+            const centerLng = (minLng + maxLng) / 2;
+            const centerLat = (minLat + maxLat) / 2;
+            
+            // Try to find point inside polygon
+            const offsets = [
+                [0, 0],
+                [0.0001, 0], [-0.0001, 0], [0, 0.0001], [0, -0.0001]
+            ];
+            
+            for (const offset of offsets) {
+                const testPoint = [centerLng + offset[0], centerLat + offset[1]];
+                if (isPointInPolygon(testPoint, ring)) {
+                    return testPoint;
+                }
+            }
+            
+            return [centerLng, centerLat];
+        }
+
+        function isPointInPolygon(point, vs) {
+            const [x, y] = point;
+            let inside = false;
+            
+            for (let i = 0, j = vs.length - 1; i < vs.length; j = i++) {
+                const [xi, yi] = vs[i];
+                const [xj, yj] = vs[j];
+                
+                const intersect = ((yi > y) !== (yj > y)) &&
+                    (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+                
+                if (intersect) inside = !inside;
+            }
+            
+            return inside;
+        }
+
+        function addPlotLabel(id, position) {
+            const labelIcon = L.divIcon({
+                className: 'plot-label',
+                html: `
+                    <div class="plot-id">${id}</div>
+                    <div id="crop-badge-${id}" class="crop-badge"></div>
+                `,
+                iconSize: [100, 80],
+                iconAnchor: [50, 40]
+            });
+            
+            L.marker([position[1], position[0]], {
+                icon: labelIcon,
+                interactive: false
+            }).addTo(labelsLayer);
+            
+            updatePlotLabel(id);
+        }
+
+        // UPDATED: Show crop name WITH area in polygon labels
+        function updatePlotLabel(plotId) {
+            const cropBadge = document.getElementById(`crop-badge-${plotId}`);
+            const plotData = data[plotId];
+            
+            if (cropBadge) {
+                if (plotData && plotData.crops && plotData.crops.length > 0) {
+                    // Show crop names in Hindi WITH area
+                    if (plotData.crops.length === 1) {
+                        const crop = plotData.crops[0];
+                        
+                        // For vegetables, show only the vegetable name (not "सब्जियां")
+                        let displayName = '';
+                        if (crop.type === 'सब्जियां' && crop.variety) {
+                            displayName = crop.variety; // Show only the vegetable name (e.g., Carrot)
+                        } else {
+                            const cropInfo = cropConfig[crop.type] || { hindi: crop.type, english: '' };
+                            displayName = cropInfo.hindi;
+                        }
+                        
+                        // Show crop name WITH area
+                        cropBadge.innerHTML = `<span>${displayName} ${crop.area.kanal}K ${crop.area.marla}M</span>`;
+                        cropBadge.style.display = 'block';
+                        
+                    } else {
+                        // For multiple crops, show crops with their areas
+                        let cropLines = '';
+                        
+                        // Show first crop with area
+                        if (plotData.crops[0]) {
+                            const crop1 = plotData.crops[0];
+                            let name1 = '';
+                            
+                            // For vegetables, show only the vegetable name
+                            if (crop1.type === 'सब्जियां' && crop1.variety) {
+                                name1 = crop1.variety;
+                            } else {
+                                const crop1Info = cropConfig[crop1.type] || { hindi: crop1.type };
+                                name1 = crop1Info.hindi;
+                            }
+                            
+                            cropLines += `<div>${name1} ${crop1.area.kanal}K ${crop1.area.marla}M</div>`;
+                        }
+                        
+                        // Show second crop with area or "more crops"
+                        if (plotData.crops[1]) {
+                            const crop2 = plotData.crops[1];
+                            let name2 = '';
+                            
+                            // For vegetables, show only the vegetable name
+                            if (crop2.type === 'सब्जियां' && crop2.variety) {
+                                name2 = crop2.variety;
+                            } else {
+                                const crop2Info = cropConfig[crop2.type] || { hindi: crop2.type };
+                                name2 = crop2Info.hindi;
+                            }
+                            
+                            if (plotData.crops.length === 2) {
+                                cropLines += `<div>${name2} ${crop2.area.kanal}K ${crop2.area.marla}M</div>`;
+                            } else {
+                                // Show total area for remaining crops
+                                const totalArea = calculateTotalCropArea(plotData.crops.slice(2));
+                                cropLines += `<div>${name2} ${crop2.area.kanal}K ${crop2.area.marla}M +${plotData.crops.length - 2}</div>`;
+                            }
+                        }
+                        
+                        cropBadge.innerHTML = cropLines;
+                        cropBadge.style.display = 'block';
+                    }
+                    
+                } else {
+                    cropBadge.style.display = 'none';
+                }
+            }
+        }
+
+        function calculateTotalCropArea(crops) {
+            let totalMarla = 0;
+            
+            crops.forEach(crop => {
+                if (crop.area) {
+                    totalMarla += (crop.area.kanal * AREA_CONSTANTS.MARLA_PER_KANAL) + crop.area.marla;
+                }
+            });
+            
+            const kanal = Math.floor(totalMarla / AREA_CONSTANTS.MARLA_PER_KANAL);
+            const marla = Math.round(totalMarla % AREA_CONSTANTS.MARLA_PER_KANAL);
+            
+            return { kanal, marla };
+        }
+
+        // NEW: Get used area for a plot
+        function getUsedArea(plotId) {
+            const plotData = data[plotId];
+            let totalKanal = 0;
+            let totalMarla = 0;
+            
+            if (plotData && plotData.crops) {
+                plotData.crops.forEach(crop => {
+                    totalKanal += crop.area.kanal || 0;
+                    totalMarla += crop.area.marla || 0;
+                });
+                
+                // Convert excess marla to kanal
+                if (totalMarla >= 20) {
+                    totalKanal += Math.floor(totalMarla / 20);
+                    totalMarla = totalMarla % 20;
+                }
+            }
+            
+            return { kanal: totalKanal, marla: totalMarla };
+        }
+
+        // NEW: Calculate remaining area
+        function calculateRemainingArea() {
+            if (!currentPlotId || !originalAreas[currentPlotId]) {
+                return { kanal: 0, marla: 0 };
+            }
+            
+            const original = originalAreas[currentPlotId];
+            const used = getUsedArea(currentPlotId);
+            
+            let remainingKanal = original.kanal - used.kanal;
+            let remainingMarla = original.marla - used.marla;
+            
+            // Adjust if marla is negative
+            if (remainingMarla < 0) {
+                remainingKanal -= 1;
+                remainingMarla += 20;
+            }
+            
+            return {
+                kanal: Math.max(0, remainingKanal),
+                marla: Math.max(0, remainingMarla)
+            };
+        }
+
+        // 3. UI FUNCTIONS
+        function openModal(plotId) {
+            currentPlotId = plotId;
+            document.getElementById('modalTitle').textContent = plotId;
+            
+            // Reset modes
+            isMultiCropMode = false;
+            isVegetableMode = false;
+            vegetableName = null;
+            currentVegetableCrop = null;
+            document.getElementById('multiCropToggle').checked = false;
+            document.getElementById('singleCropBadge').classList.remove('hidden');
+            document.getElementById('multiCropBadge').classList.add('hidden');
+            document.getElementById('singleCropSection').classList.remove('hidden');
+            document.getElementById('multiCropSection').classList.add('hidden');
+            document.getElementById('cropSectionTitle').textContent = 'Select Crop';
+            document.getElementById('autoAreaDisplay').classList.add('hidden');
+            document.getElementById('currentCrops').classList.add('hidden');
+            document.getElementById('vegetableInputContainer').classList.add('hidden');
+            selectedSingleCrop = null;
+            selectedCropType = null;
+            
+            // Show plot area info - BOTH Polygon Area and Kanal_R/Marla_R Area
+            const originalArea = originalAreas[plotId];
+            const polygonArea = plotAreas[plotId];
+            
+            let areaInfo = '';
+            
+            // Show Polygon Calculated Area
+            if (polygonArea) {
+                areaInfo += `<div class="text-blue-700 font-bold">Polygon Area: ${polygonArea.kanal} Kanal ${polygonArea.marla} Marla</div>`;
+                areaInfo += `<div class="text-blue-600 text-xs">(${polygonArea.acres.toFixed(3)} acres)</div>`;
+            }
+            
+            // Show Kanal_R/Marla_R Area
+            if (originalArea) {
+                areaInfo += `<div class="text-green-700 font-bold mt-2">Kanal_R/Marla_R Area: ${originalArea.kanal} Kanal ${originalArea.marla} Marla</div>`;
+                areaInfo += `<div class="text-green-600 text-xs">(Official Record Area)</div>`;
+            } else {
+                areaInfo += `<div class="text-red-600 text-xs mt-2">Kanal_R/Marla_R data not available for this plot</div>`;
+            }
+            
+            // Show difference if both are available
+            if (originalArea && polygonArea) {
+                const diffKanal = polygonArea.kanal - originalArea.kanal;
+                const diffMarla = polygonArea.marla - originalArea.marla;
+                const diffTotalMarla = (diffKanal * 20) + diffMarla;
+                
+                let diffText = '';
+                if (diffTotalMarla > 0) {
+                    diffText = `Polygon is ${Math.abs(diffTotalMarla)} Marla larger`;
+                } else if (diffTotalMarla < 0) {
+                    diffText = `Polygon is ${Math.abs(diffTotalMarla)} Marla smaller`;
+                } else {
+                    diffText = `Areas match exactly`;
+                }
+                
+                areaInfo += `<div class="text-purple-600 text-xs font-bold mt-2">${diffText}</div>`;
+            }
+            
+            document.getElementById('plotAreaInfo').innerHTML = areaInfo;
+            
+            // Show remarks if any
+            const plotData = data[plotId];
+            const remarksDisplay = document.getElementById('remarksDisplay');
+            const remarksTextDisplay = document.getElementById('remarksTextDisplay');
+            
+            if (plotData && plotData.remarks) {
+                remarksTextDisplay.textContent = plotData.remarks;
+                remarksDisplay.classList.remove('hidden');
+            } else {
+                remarksDisplay.classList.add('hidden');
+            }
+            
+            // Show existing crops if any
+            const cropsList = document.getElementById('cropsList');
+            const currentCropsDiv = document.getElementById('currentCrops');
+            
+            if (plotData && plotData.crops && plotData.crops.length > 0) {
+                cropsList.innerHTML = '';
+                let totalKanal = 0;
+                let totalMarla = 0;
+                
+                plotData.crops.forEach((crop, index) => {
+                    const cropInfo = cropConfig[crop.type] || { hindi: crop.type, english: '', class: '' };
+                    const chipClass = cropInfo.class || 'crop-chip-' + crop.type.toLowerCase();
+                    let displayName = cropInfo.hindi;
+                    
+                    // For vegetables, show the vegetable name
+                    if (crop.type === 'सब्जियां' && crop.variety) {
+                        displayName = crop.variety;
+                    }
+                    
+                    cropsList.innerHTML += `
+                        <div class="flex justify-between items-center p-2 bg-white rounded-lg">
+                            <div class="flex items-center">
+                                <span class="${chipClass} crop-chip">
+                                    <span class="font-bold">${displayName}</span>
+                                    <span class="text-xs ml-1 text-slate-600">(${cropInfo.english})</span>
+                                </span>
+                                <span class="text-xs font-bold text-slate-800 ml-2">${crop.area.kanal}K ${crop.area.marla}M</span>
+                            </div>
+                            <button onclick="removeCrop(${index})" class="text-red-500 hover:text-red-700 p-1">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    `;
+                    
+                    totalKanal += crop.area.kanal;
+                    totalMarla += crop.area.marla;
+                });
+                
+                // Convert excess marla to kanal
+                if (totalMarla >= 20) {
+                    totalKanal += Math.floor(totalMarla / 20);
+                    totalMarla = totalMarla % 20;
+                }
+                
+                const original = originalAreas[plotId];
+                if (original) {
+                    let remainingKanal = original.kanal - totalKanal;
+                    let remainingMarla = original.marla - totalMarla;
+                    
+                    // Adjust if marla is negative
+                    if (remainingMarla < 0) {
+                        remainingKanal -= 1;
+                        remainingMarla += 20;
+                    }
+                    
+                    document.getElementById('totalCropArea').innerHTML = `
+                        <div class="text-xs">
+                            <div class="text-slate-700 font-bold">Total Used: ${totalKanal} Kanal ${totalMarla} Marla</div>
+                            <div class="text-green-600">Remaining: ${Math.max(0, remainingKanal)} Kanal ${Math.max(0, remainingMarla)} Marla</div>
+                        </div>
+                    `;
+                } else {
+                    document.getElementById('totalCropArea').innerHTML = `Total: ${totalKanal} Kanal ${totalMarla} Marla`;
+                }
+                
+                currentCropsDiv.classList.remove('hidden');
+                
+                // If multiple crops, switch to multi-crop mode
+                if (plotData.crops.length > 1) {
+                    isMultiCropMode = true;
+                    document.getElementById('multiCropToggle').checked = true;
+                    toggleMultiCropMode();
+                }
+            } else {
+                currentCropsDiv.classList.add('hidden');
+            }
+            
+            // Clear inputs
+            document.getElementById('manualKanal').value = '';
+            document.getElementById('manualMarla').value = '';
+            document.getElementById('vegetableNameInput').value = '';
+            
+            // Show modal
+            const modal = document.getElementById('cropModal');
+            const content = document.getElementById('modalContent');
+            modal.classList.remove('hidden');
+            setTimeout(() => content.classList.add('modal-slide-in'), 10);
+        }
+
+        function closeModal() {
+            const content = document.getElementById('modalContent');
+            content.classList.remove('modal-slide-in');
+            
+            setTimeout(() => {
+                document.getElementById('cropModal').classList.add('hidden');
+                currentPlotId = null;
+                isVegetableMode = false;
+                vegetableName = null;
+                currentVegetableCrop = null;
+                
+                // Reset polygon styles
+                if (geoLayer) {
+                    geoLayer.eachLayer(function(layer) {
+                        layer.setStyle(getPolygonStyle(layer.feature.properties._id));
+                    });
+                }
+            }, 300);
+        }
+
+        function toggleMultiCropMode() {
+            isMultiCropMode = document.getElementById('multiCropToggle').checked;
+            
+            if (isMultiCropMode) {
+                document.getElementById('singleCropBadge').classList.add('hidden');
+                document.getElementById('multiCropBadge').classList.remove('hidden');
+                document.getElementById('singleCropSection').classList.add('hidden');
+                document.getElementById('multiCropSection').classList.remove('hidden');
+                document.getElementById('cropSectionTitle').textContent = 'Add Crop';
+                document.getElementById('autoAreaDisplay').classList.add('hidden');
+                document.getElementById('vegetableInputContainer').classList.add('hidden');
+                
+                // If we have existing crops, show them
+                const plotData = data[currentPlotId];
+                if (plotData && plotData.crops && plotData.crops.length > 0) {
+                    document.getElementById('currentCrops').classList.remove('hidden');
+                }
+                
+                // Auto-fill remaining area for next crop
+                const remaining = calculateRemainingArea();
+                if (remaining.kanal > 0 || remaining.marla > 0) {
+                    document.getElementById('manualKanal').value = remaining.kanal;
+                    document.getElementById('manualMarla').value = remaining.marla;
+                }
+            } else {
+                document.getElementById('singleCropBadge').classList.remove('hidden');
+                document.getElementById('multiCropBadge').classList.add('hidden');
+                document.getElementById('singleCropSection').classList.remove('hidden');
+                document.getElementById('multiCropSection').classList.add('hidden');
+                document.getElementById('cropSectionTitle').textContent = 'Select Crop';
+                document.getElementById('autoAreaDisplay').classList.add('hidden');
+                document.getElementById('currentCrops').classList.add('hidden');
+                document.getElementById('vegetableInputContainer').classList.add('hidden');
+                selectedSingleCrop = null;
+                isVegetableMode = false;
+                vegetableName = null;
+                currentVegetableCrop = null;
+            }
+            
+            selectedCropType = null;
+            showNotification(isMultiCropMode ? 'Multi-crop mode enabled' : 'Single crop mode enabled');
+        }
+
+        // NEW: Handle vegetable selection
+        function selectVegetable() {
+            isVegetableMode = true;
+            currentVegetableCrop = 'सब्जियां';
+            
+            // Show vegetable input container
+            document.getElementById('vegetableInputContainer').classList.remove('hidden');
+            document.getElementById('vegetableNameInput').focus();
+            
+            // Hide other crop buttons
+            document.getElementById('singleCropSection').classList.add('hidden');
+            document.getElementById('autoAreaDisplay').classList.add('hidden');
+        }
+
+        function selectVegetableForMulti() {
+            isVegetableMode = true;
+            currentVegetableCrop = 'सब्जियां';
+            
+            // Show vegetable input container
+            document.getElementById('vegetableInputContainer').classList.remove('hidden');
+            document.getElementById('vegetableNameInput').focus();
+            
+            // Hide other crop buttons
+            document.getElementById('multiCropSection').classList.add('hidden');
+        }
+
+        function confirmVegetable() {
+            vegetableName = document.getElementById('vegetableNameInput').value.trim();
+            
+            if (!vegetableName) {
+                showNotification('Please enter vegetable name', 'error');
+                return;
+            }
+            
+            // Hide vegetable input
+            document.getElementById('vegetableInputContainer').classList.add('hidden');
+            document.getElementById('vegetableNameInput').value = '';
+            
+            // Show appropriate section based on mode
+            if (isMultiCropMode) {
+                document.getElementById('multiCropSection').classList.remove('hidden');
+                selectedCropType = 'सब्जियां';
+                
+                // Highlight vegetable button
+                document.querySelectorAll('#multiCropSection button').forEach(btn => {
+                    btn.style.borderWidth = '2px';
+                    if (btn.textContent.includes('सब्जियां')) {
+                        btn.style.borderColor = '#3b82f6';
+                        btn.style.borderWidth = '3px';
+                    }
+                });
+                
+                // Auto-fill remaining area
+                const remaining = calculateRemainingArea();
+                if (remaining.kanal > 0 || remaining.marla > 0) {
+                    document.getElementById('manualKanal').value = remaining.kanal;
+                    document.getElementById('manualMarla').value = remaining.marla;
+                }
+                
+                showNotification(`Vegetable selected: ${vegetableName}`);
+            } else {
+                document.getElementById('singleCropSection').classList.remove('hidden');
+                selectedSingleCrop = 'सब्जियां';
+                
+                // Highlight vegetable button
+                document.querySelectorAll('#singleCropSection button').forEach(btn => {
+                    btn.style.borderWidth = '2px';
+                    if (btn.textContent.includes('सब्जियां')) {
+                        btn.style.borderColor = '#3b82f6';
+                        btn.style.borderWidth = '3px';
+                    }
+                });
+                
+                // Get area for this plot (use Kanal_R/Marla_R area as primary)
+                const plotArea = originalAreas[currentPlotId];
+                
+                if (plotArea) {
+                    document.getElementById('autoAreaDisplay').classList.remove('hidden');
+                    document.getElementById('autoAreaValue').textContent = `${plotArea.kanal} Kanal ${plotArea.marla} Marla`;
+                    showNotification(`Selected: ${vegetableName} - ${plotArea.kanal}K ${plotArea.marla}M`);
+                } else {
+                    showNotification(`Selected: ${vegetableName} - No Kanal_R/Marla_R data`, 'warning');
+                }
+            }
+        }
+
+        function cancelVegetableInput() {
+            isVegetableMode = false;
+            vegetableName = null;
+            currentVegetableCrop = null;
+            document.getElementById('vegetableInputContainer').classList.add('hidden');
+            document.getElementById('vegetableNameInput').value = '';
+            
+            // Show appropriate section
+            if (isMultiCropMode) {
+                document.getElementById('multiCropSection').classList.remove('hidden');
+            } else {
+                document.getElementById('singleCropSection').classList.remove('hidden');
+            }
+        }
+
+        function selectSingleCrop(cropType) {
+            selectedSingleCrop = cropType;
+            
+            // Highlight selected button
+            document.querySelectorAll('#singleCropSection button').forEach(btn => {
+                btn.style.borderWidth = '2px';
+                if (btn.textContent.includes(cropType)) {
+                    btn.style.borderColor = '#3b82f6';
+                    btn.style.borderWidth = '3px';
+                }
+            });
+            
+            // Get area for this plot (use Kanal_R/Marla_R area as primary)
+            const plotArea = originalAreas[currentPlotId];
+            const cropInfo = cropConfig[cropType] || { hindi: cropType, english: '' };
+            
+            if (plotArea) {
+                document.getElementById('autoAreaDisplay').classList.remove('hidden');
+                document.getElementById('autoAreaValue').textContent = `${plotArea.kanal} Kanal ${plotArea.marla} Marla`;
+                showNotification(`Selected: ${cropInfo.hindi} (${cropInfo.english}) - ${plotArea.kanal}K ${plotArea.marla}M`);
+            } else {
+                showNotification(`Selected: ${cropInfo.hindi} (${cropInfo.english}) - No Kanal_R/Marla_R data`, 'warning');
+            }
+        }
+
+        function selectCropForMulti(cropType) {
+            selectedCropType = cropType;
+            
+            // Highlight selected button
+            document.querySelectorAll('#multiCropSection button').forEach(btn => {
+                btn.style.borderWidth = '2px';
+                if (btn.textContent.includes(cropType)) {
+                    btn.style.borderColor = '#3b82f6';
+                    btn.style.borderWidth = '3px';
+                }
+            });
+            
+            const cropInfo = cropConfig[cropType] || { hindi: cropType, english: '' };
+            
+            // Auto-fill remaining area for this crop
+            const remaining = calculateRemainingArea();
+            if (remaining.kanal > 0 || remaining.marla > 0) {
+                document.getElementById('manualKanal').value = remaining.kanal;
+                document.getElementById('manualMarla').value = remaining.marla;
+            }
+            
+            showNotification(`Selected: ${cropInfo.hindi} (${cropInfo.english})`);
+        }
+
+        function addMultiCrop() {
+            if (!currentPlotId) {
+                showNotification('Please select a plot first', 'error');
+                return;
+            }
+            
+            if (!selectedCropType) {
+                showNotification('Please select a crop type', 'error');
+                return;
+            }
+            
+            const kanal = parseInt(document.getElementById('manualKanal').value) || 0;
+            const marla = parseInt(document.getElementById('manualMarla').value) || 0;
+            
+            if (kanal === 0 && marla === 0) {
+                showNotification('Please enter area for this crop', 'error');
+                return;
+            }
+            
+            // Validate marla (0-19)
+            if (marla >= 20) {
+                showNotification('Marla must be between 0-19. Converting excess to Kanal.', 'warning');
+                const extraKanal = Math.floor(marla / 20);
+                document.getElementById('manualKanal').value = kanal + extraKanal;
+                document.getElementById('manualMarla').value = marla % 20;
+                return;
+            }
+            
+            // Check if this exceeds available area
+            const original = originalAreas[currentPlotId];
+            if (original) {
+                const used = getUsedArea(currentPlotId);
+                const newTotalKanal = used.kanal + kanal;
+                const newTotalMarla = used.marla + marla;
+                
+                // Convert to total marla for comparison
+                const originalTotalMarla = (original.kanal * 20) + original.marla;
+                const newTotalMarlaOverall = (newTotalKanal * 20) + newTotalMarla;
+                
+                if (newTotalMarlaOverall > originalTotalMarla) {
+                    const remainingKanal = Math.max(0, original.kanal - used.kanal);
+                    const remainingMarla = Math.max(0, original.marla - used.marla);
+                    showNotification(`Cannot exceed plot area. Available: ${remainingKanal}K ${remainingMarla}M`, 'error');
+                    return;
+                }
+            }
+            
+            // Initialize plot data if not exists
+            if (!data[currentPlotId]) {
+                data[currentPlotId] = { crops: [] };
+            }
+            
+            // Create crop object
+            const crop = {
+                type: selectedCropType,
+                area: { kanal, marla }
+            };
+            
+            // Add vegetable name if applicable
+            if (selectedCropType === 'सब्जियां' && vegetableName) {
+                crop.variety = vegetableName;
+            }
+            
+            // Check if crop already exists (for vegetables, check variety too)
+            const existingCropIndex = data[currentPlotId].crops.findIndex(c => {
+                if (c.type === selectedCropType && selectedCropType === 'सब्जियां') {
+                    return c.variety === vegetableName;
+                }
+                return c.type === selectedCropType;
+            });
+            
+            if (existingCropIndex !== -1) {
+                // Update existing crop
+                data[currentPlotId].crops[existingCropIndex] = crop;
+            } else {
+                // Add new crop
+                data[currentPlotId].crops.push(crop);
+            }
+            
+            // Update allPlotsData with surveyed data
+            allPlotsData[currentPlotId].surveyedData = data[currentPlotId];
+            
+            // Update display
+            updateCropsDisplay();
+            
+            // Clear inputs and reset
+            document.getElementById('manualKanal').value = '';
+            document.getElementById('manualMarla').value = '';
+            selectedCropType = null;
+            vegetableName = null;
+            
+            // Reset button borders
+            document.querySelectorAll('#multiCropSection button').forEach(btn => {
+                btn.style.borderWidth = '2px';
+                btn.style.borderColor = '';
+            });
+            
+            // Auto-fill next remaining area
+            const remaining = calculateRemainingArea();
+            if (remaining.kanal > 0 || remaining.marla > 0) {
+                document.getElementById('manualKanal').value = remaining.kanal;
+                document.getElementById('manualMarla').value = remaining.marla;
+            }
+            
+            showNotification(`Crop added successfully`);
+        }
+
+        function updateCropsDisplay() {
+            const cropsList = document.getElementById('cropsList');
+            const plotData = data[currentPlotId];
+            
+            if (!plotData || !plotData.crops) return;
+            
+            cropsList.innerHTML = '';
+            let totalKanal = 0;
+            let totalMarla = 0;
+            
+            plotData.crops.forEach((crop, index) => {
+                const cropInfo = cropConfig[crop.type] || { hindi: crop.type, english: '', class: '' };
+                const chipClass = cropInfo.class || 'crop-chip-' + crop.type.toLowerCase();
+                let displayName = cropInfo.hindi;
+                
+                // For vegetables, show the vegetable name
+                if (crop.type === 'सब्जियां' && crop.variety) {
+                    displayName = crop.variety;
+                }
+                
+                cropsList.innerHTML += `
+                    <div class="flex justify-between items-center p-2 bg-white rounded-lg">
+                        <div class="flex items-center">
+                            <span class="${chipClass} crop-chip">
+                                <span class="font-bold">${displayName}</span>
+                                <span class="text-xs ml-1 text-slate-600">(${cropInfo.english})</span>
+                            </span>
+                            <span class="text-xs font-bold text-slate-800 ml-2">${crop.area.kanal}K ${crop.area.marla}M</span>
+                        </div>
+                        <button onclick="removeCrop(${index})" class="text-red-500 hover:text-red-700 p-1">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                `;
+                
+                totalKanal += crop.area.kanal;
+                totalMarla += crop.area.marla;
+            });
+            
+            // Convert excess marla to kanal
+            if (totalMarla >= 20) {
+                totalKanal += Math.floor(totalMarla / 20);
+                totalMarla = totalMarla % 20;
+            }
+            
+            const original = originalAreas[currentPlotId];
+            if (original) {
+                let remainingKanal = original.kanal - totalKanal;
+                let remainingMarla = original.marla - totalMarla;
+                
+                // Adjust if marla is negative
+                if (remainingMarla < 0) {
+                    remainingKanal -= 1;
+                    remainingMarla += 20;
+                }
+                
+                document.getElementById('totalCropArea').innerHTML = `
+                    <div class="text-xs">
+                        <div class="text-slate-700 font-bold">Total Used: ${totalKanal} Kanal ${totalMarla} Marla</div>
+                        <div class="text-green-600">Remaining: ${Math.max(0, remainingKanal)} Kanal ${Math.max(0, remainingMarla)} Marla</div>
+                    </div>
+                `;
+            } else {
+                document.getElementById('totalCropArea').innerHTML = `Total: ${totalKanal} Kanal ${totalMarla} Marla`;
+            }
+            
+            document.getElementById('currentCrops').classList.remove('hidden');
+        }
+
+        function removeCrop(index) {
+            if (!currentPlotId || !data[currentPlotId]) return;
+            
+            const cropType = data[currentPlotId].crops[index].type;
+            const cropVariety = data[currentPlotId].crops[index].variety;
+            data[currentPlotId].crops.splice(index, 1);
+            
+            // If no crops left, remove the plot data
+            if (data[currentPlotId].crops.length === 0) {
+                delete data[currentPlotId];
+                delete allPlotsData[currentPlotId].surveyedData;
+            } else {
+                allPlotsData[currentPlotId].surveyedData = data[currentPlotId];
+            }
+            
+            updateCropsDisplay();
+            
+            let displayName = cropType;
+            if (cropVariety) {
+                displayName = cropVariety;
+            }
+            showNotification(`${displayName} removed`);
+        }
+
+        function clearMultiCrops() {
+            if (!currentPlotId) return;
+            
+            if (confirm('Remove all crops from this plot?')) {
+                delete data[currentPlotId];
+                delete allPlotsData[currentPlotId].surveyedData;
+                document.getElementById('currentCrops').classList.add('hidden');
+                showNotification('All crops cleared');
+            }
+        }
+
+        function suggestRemainingArea() {
+            const remaining = calculateRemainingArea();
+            
+            if (remaining.kanal === 0 && remaining.marla === 0) {
+                showNotification('No area remaining', 'warning');
+                return;
+            }
+            
+            document.getElementById('manualKanal').value = remaining.kanal;
+            document.getElementById('manualMarla').value = remaining.marla;
+            showNotification(`Suggested area: ${remaining.kanal}K ${remaining.marla}M`);
+        }
+
+        function savePlotData() {
+            if (!currentPlotId) return;
+            
+            // For single crop mode
+            if (!isMultiCropMode && selectedSingleCrop) {
+                const plotArea = originalAreas[currentPlotId]; // Use Kanal_R/Marla_R area
+                
+                if (!plotArea) {
+                    showNotification('No Kanal_R/Marla_R area data for this plot', 'error');
+                    return;
+                }
+                
+                // Create crop object
+                const crop = {
+                    type: selectedSingleCrop,
+                    area: { kanal: plotArea.kanal, marla: plotArea.marla }
+                };
+                
+                // Add vegetable name if applicable
+                if (selectedSingleCrop === 'सब्जियां' && vegetableName) {
+                    crop.variety = vegetableName;
+                }
+                
+                data[currentPlotId] = {
+                    crops: [crop]
+                };
+                
+                // Update allPlotsData
+                allPlotsData[currentPlotId].surveyedData = data[currentPlotId];
+            }
+            
+            // For multi-crop mode, data is already updated
+            
+            // Save to localStorage
+            try {
+                localStorage.setItem('patwariSurveyData', JSON.stringify(data));
+                localStorage.setItem('patwariAllPlotsData', JSON.stringify(allPlotsData));
+            } catch (e) {
+                console.log('Could not save data');
+            }
+            
+            // Update map display
+            updatePlotLabel(currentPlotId);
+            if (geoLayer) {
+                geoLayer.eachLayer(function(layer) {
+                    if (layer.feature.properties._id === currentPlotId) {
+                        layer.setStyle(getPolygonStyle(currentPlotId));
+                    }
+                });
+            }
+            
+            // Update stats
+            updateStats();
+            
+            showNotification('Plot data saved');
+            closeModal();
+        }
+
+        function updateStats() {
+            const surveyedPlots = Object.keys(data).filter(id => data[id] && data[id].crops && data[id].crops.length > 0).length;
+            const totalPlots = geoLayer ? Object.keys(originalAreas).length : 0;
+            
+            document.getElementById('surveyCount').textContent = `${surveyedPlots}/${totalPlots}`;
+            
+            // Calculate total surveyed area
+            let totalKanal = 0;
+            let totalMarla = 0;
+            
+            Object.values(data).forEach(plotData => {
+                if (plotData && plotData.crops) {
+                    plotData.crops.forEach(crop => {
+                        totalKanal += crop.area.kanal || 0;
+                        totalMarla += crop.area.marla || 0;
+                    });
+                }
+            });
+            
+            // Convert excess marla to kanal
+            if (totalMarla >= 20) {
+                totalKanal += Math.floor(totalMarla / 20);
+                totalMarla = totalMarla % 20;
+            }
+            
+            document.getElementById('totalArea').textContent = `${totalKanal}K ${totalMarla}M`;
+        }
+
+        function updateLegend() {
+            const legendContent = document.getElementById('legendContent');
+            let html = '';
+            
+            // Add unsurveyed
+            html += `
+                <div class="flex items-center mb-2">
+                    <div class="w-4 h-4 rounded mr-3" style="background-color: #3b82f6"></div>
+                    <div class="text-xs">
+                        <div class="font-bold text-slate-700">Unsurveyed</div>
+                        <div class="text-slate-500">No crop data</div>
+                    </div>
+                </div>
+            `;
+            
+            // Add multi-crop
+            html += `
+                <div class="flex items-center mb-2">
+                    <div class="w-4 h-4 rounded mr-3" style="background-color: #8b5cf6"></div>
+                    <div class="text-xs">
+                        <div class="font-bold text-slate-700">Multi-Crop</div>
+                        <div class="text-slate-500">Multiple crops</div>
+                    </div>
+                </div>
+            `;
+            
+            // Add crops in both Hindi and English
+            Object.values(cropConfig).forEach((config) => {
+                html += `
+                    <div class="flex items-center mb-2">
+                        <div class="w-4 h-4 rounded mr-3" style="background-color: ${config.color}"></div>
+                        <div class="text-xs">
+                            <div class="font-bold text-slate-700">${config.hindi}</div>
+                            <div class="text-slate-500">${config.english}</div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            legendContent.innerHTML = html;
+        }
+
+        function showLegend() {
+            document.getElementById('legendPanel').classList.remove('hidden');
+        }
+
+        function hideLegend() {
+            document.getElementById('legendPanel').classList.add('hidden');
+        }
+
+        function showTools() {
+            document.getElementById('toolsModal').classList.remove('hidden');
+        }
+
+        function closeTools() {
+            document.getElementById('toolsModal').classList.add('hidden');
+        }
+
+        // 4. GPS LOCATION FUNCTIONS - FIXED VERSION
+        function locateUser() {
+            if (!navigator.geolocation) {
+                alert("GPS location not supported by your browser");
+                return;
+            }
+            
+            if (!map) {
+                alert("Map is not initialized yet");
+                return;
+            }
+            
+            // Show notification
+            showNotification('Getting your location...', 'warning');
+            
+            // Remove any existing GPS marker
+            if (gpsMarker) {
+                map.removeLayer(gpsMarker);
+                gpsMarker = null;
+            }
+            if (gpsCircle) {
+                map.removeLayer(gpsCircle);
+                gpsCircle = null;
+            }
+            
+            // Use navigator.geolocation directly
+            navigator.geolocation.getCurrentPosition(
+                // Success callback
+                function(position) {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    const accuracy = position.coords.accuracy;
+                    
+                    // Create pulse icon
+                    const pulseIcon = L.divIcon({
+                        className: 'gps-pulse',
+                        html: '<div class="gps-pulse"></div>',
+                        iconSize: [20, 20],
+                        iconAnchor: [10, 10]
+                    });
+                    
+                    // Add marker
+                    gpsMarker = L.marker([lat, lng], {
+                        icon: pulseIcon,
+                        title: 'Your Location',
+                        zIndexOffset: 1000
+                    }).addTo(map);
+                    
+                    // Add accuracy circle
+                    gpsCircle = L.circle([lat, lng], {
+                        radius: accuracy,
+                        color: '#3b82f6',
+                        fillColor: '#3b82f6',
+                        fillOpacity: 0.1,
+                        weight: 1
+                    }).addTo(map);
+                    
+                    // Create popup
+                    const popupContent = `
+                        <div style="font-family: 'Plus Jakarta Sans', sans-serif; padding: 8px;">
+                            <div style="font-weight: bold; color: #3b82f6; margin-bottom: 4px;">
+                                <i class="fas fa-location-dot"></i> Your Location
+                            </div>
+                            <div style="font-size: 11px;">
+                                <div><strong>Latitude:</strong> ${lat.toFixed(6)}</div>
+                                <div><strong>Longitude:</strong> ${lng.toFixed(6)}</div>
+                                <div><strong>Accuracy:</strong> ${Math.round(accuracy)} meters</div>
+                                <div><strong>Altitude:</strong> ${position.coords.altitude ? position.coords.altitude.toFixed(1) + ' m' : 'Not available'}</div>
+                            </div>
+                        </div>
+                    `;
+                    
+                    gpsMarker.bindPopup(popupContent).openPopup();
+                    
+                    // Center map on location
+                    map.setView([lat, lng], 16);
+                    
+                    showNotification(`Location found! Accuracy: ${Math.round(accuracy)} meters`);
+                },
+                // Error callback
+                function(error) {
+                    let errorMessage = "Could not get location: ";
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMessage += "Permission denied. Please enable location services.";
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMessage += "Location information unavailable.";
+                            break;
+                        case error.TIMEOUT:
+                            errorMessage += "Location request timed out.";
+                            break;
+                        default:
+                            errorMessage += "Unknown error.";
+                            break;
+                    }
+                    
+                    // Show a more helpful alert
+                    const shouldRetry = confirm(`${errorMessage}\n\nWould you like to try again with lower accuracy?`);
+                    
+                    if (shouldRetry) {
+                        // Retry with lower accuracy settings
+                        setTimeout(() => {
+                            navigator.geolocation.getCurrentPosition(
+                                function(position) {
+                                    // Same success callback
+                                    const lat = position.coords.latitude;
+                                    const lng = position.coords.longitude;
+                                    const accuracy = position.coords.accuracy;
+                                    
+                                    const pulseIcon = L.divIcon({
+                                        className: 'gps-pulse',
+                                        html: '<div class="gps-pulse"></div>',
+                                        iconSize: [20, 20],
+                                        iconAnchor: [10, 10]
+                                    });
+                                    
+                                    gpsMarker = L.marker([lat, lng], {
+                                        icon: pulseIcon,
+                                        title: 'Your Location',
+                                        zIndexOffset: 1000
+                                    }).addTo(map);
+                                    
+                                    map.setView([lat, lng], 14);
+                                    showNotification(`Location found with lower accuracy: ${Math.round(accuracy)} meters`);
+                                },
+                                function(retryError) {
+                                    alert("Still unable to get location. Please check your device settings.");
+                                },
+                                {
+                                    enableHighAccuracy: false,
+                                    timeout: 15000,
+                                    maximumAge: 60000
+                                }
+                            );
+                        }, 100);
+                    }
+                },
+                // Options
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            );
+        }
+
+        // Clear GPS location
+        function clearGPSLocation() {
+            if (gpsMarker) {
+                map.removeLayer(gpsMarker);
+                gpsMarker = null;
+            }
+            if (gpsCircle) {
+                map.removeLayer(gpsCircle);
+                gpsCircle = null;
+            }
+            showNotification('GPS location cleared');
+        }
+
+        // NEW: Remarks Functions
+        function showRemarksModal() {
+            if (!currentPlotId) {
+                alert("Please select a plot first by clicking on it on the map.");
+                return;
+            }
+            
+            document.getElementById('remarksPlotId').textContent = currentPlotId;
+            
+            // Load existing remarks
+            const plotData = data[currentPlotId];
+            const remarksTextArea = document.getElementById('remarksTextArea');
+            
+            if (plotData && plotData.remarks) {
+                remarksTextArea.value = plotData.remarks;
+            } else {
+                remarksTextArea.value = '';
+            }
+            
+            document.getElementById('remarksModal').classList.remove('hidden');
+        }
+
+        function closeRemarksModal() {
+            document.getElementById('remarksModal').classList.add('hidden');
+        }
+
+        function saveRemarks() {
+            if (!currentPlotId) return;
+            
+            const remarks = document.getElementById('remarksTextArea').value.trim();
+            
+            // Initialize plot data if not exists
+            if (!data[currentPlotId]) {
+                data[currentPlotId] = { crops: [], remarks: remarks };
+            } else {
+                data[currentPlotId].remarks = remarks;
+            }
+            
+            // Update allPlotsData
+            allPlotsData[currentPlotId].surveyedData = data[currentPlotId];
+            
+            // Save to localStorage
+            try {
+                localStorage.setItem('patwariSurveyData', JSON.stringify(data));
+                localStorage.setItem('patwariAllPlotsData', JSON.stringify(allPlotsData));
+            } catch (e) {
+                console.log('Could not save remarks');
+            }
+            
+            // Update remarks display in crop modal
+            const remarksDisplay = document.getElementById('remarksDisplay');
+            const remarksTextDisplay = document.getElementById('remarksTextDisplay');
+            
+            if (remarks) {
+                remarksTextDisplay.textContent = remarks;
+                remarksDisplay.classList.remove('hidden');
+            } else {
+                remarksDisplay.classList.add('hidden');
+            }
+            
+            showNotification('Remarks saved');
+            closeRemarksModal();
+        }
+
+        function editRemarks() {
+            showRemarksModal();
+        }
+
+        // 5. SAVE PROJECT FUNCTION
+        function saveProject() {
+            if (!geoLayer) {
+                alert("No map data to save");
+                return;
+            }
+            
+            const surveyedPlots = Object.keys(data).filter(id => data[id] && data[id].crops && data[id].crops.length > 0).length;
+            
+            if (surveyedPlots === 0) {
+                if (!confirm("No plots surveyed yet. Save project anyway?")) {
+                    return;
+                }
+            }
+            
+            // Create project data object
+            const projectData = {
+                version: "1.0",
+                timestamp: new Date().toISOString(),
+                projectConfig: projectConfig,
+                data: data,
+                allPlotsData: allPlotsData,
+                originalAreas: originalAreas,
+                plotAreas: plotAreas
+            };
+            
+            // Convert to JSON string
+            const jsonStr = JSON.stringify(projectData, null, 2);
+            
+            // Create download link
+            const dateStr = new Date().toISOString().slice(0,10);
+            const fileName = `patwari_girdawari_${projectConfig.fileName || 'project'}_${dateStr}.json`;
+            
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification(`Project saved: ${surveyedPlots} surveyed plots`);
+        }
+
+        // 6. LOAD PROJECT FUNCTION
+        function loadProject() {
+            // Create file input element
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = async function(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                try {
+                    const text = await file.text();
+                    const projectData = JSON.parse(text);
+                    
+                    // Validate project data structure
+                    if (projectData.data && projectData.allPlotsData && projectData.projectConfig) {
+                        data = projectData.data;
+                        allPlotsData = projectData.allPlotsData;
+                        projectConfig = projectData.projectConfig;
+                        
+                        // Update plot labels
+                        Object.keys(data).forEach(plotId => {
+                            updatePlotLabel(plotId);
+                        });
+                        
+                        // Update polygon styles
+                        if (geoLayer) {
+                            geoLayer.eachLayer(function(layer) {
+                                layer.setStyle(getPolygonStyle(layer.feature.properties._id));
+                            });
+                        }
+                        
+                        // Update stats
+                        updateStats();
+                        
+                        showNotification(`Project loaded: ${projectConfig.fileName || 'Unknown'} (${Object.keys(data).length} plots)`);
+                    } else {
+                        showNotification("Invalid project file format", "error");
+                    }
+                } catch (error) {
+                    console.error("Error loading project:", error);
+                    showNotification("Error loading project file", "error");
+                }
+            };
+            
+            input.click();
+        }
+
+        // 7. DOWNLOAD SURVEY REPORT (EXCEL FORMAT)
+        function downloadSurveyReport() {
+            // Generate the report HTML
+            generateSurveyReport();
+            
+            // Get the report HTML content
+            const reportHTML = document.getElementById('printReport').innerHTML;
+            
+            // Create a Blob with the HTML content
+            const blob = new Blob([`
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Patwari Girdawari Report</title>
+                    <style>
+                        body { 
+                            font-family: Arial, sans-serif; 
+                            padding: 20px;
+                            direction: ltr;
+                        }
+                        .excel-table {
+                            border: 2px solid #000 !important;
+                            border-collapse: collapse !important;
+                            width: 100% !important;
+                            margin-bottom: 20px !important;
+                        }
+                        .excel-table th {
+                            background-color: #f2f2f2 !important;
+                            border: 1px solid #000 !important;
+                            padding: 10px !important;
+                            text-align: center !important;
+                            font-weight: bold !important;
+                            font-size: 11px !important;
+                        }
+                        .excel-table td {
+                            border: 1px solid #000 !important;
+                            padding: 8px !important;
+                            vertical-align: top !important;
+                            font-size: 10px !important;
+                        }
+                        .excel-table tr:nth-child(even) {
+                            background-color: #f9f9f9 !important;
+                        }
+                        .hindi-text {
+                            font-family: "Nirmala UI", "Mangal", "Arial Unicode MS", sans-serif !important;
+                            font-weight: bold !important;
+                        }
+                        .header {
+                            text-align: center;
+                            margin-bottom: 30px;
+                            border-bottom: 2px solid #000;
+                            padding-bottom: 20px;
+                        }
+                        .footer {
+                            margin-top: 30px;
+                            text-align: center;
+                            font-size: 12px;
+                            color: #666;
+                            border-top: 1px solid #ccc;
+                            padding-top: 10px;
+                        }
+                        @media print {
+                            @page {
+                                size: A4 landscape;
+                                margin: 15mm;
+                            }
+                            body { font-size: 9pt !important; }
+                            .excel-table { font-size: 8pt !important; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    ${reportHTML}
+                </body>
+                </html>
+            `], { type: 'text/html' });
+            
+            const url = URL.createObjectURL(blob);
+            
+            // Create download link
+            const now = new Date();
+            const dateStr = now.toISOString().slice(0,10).replace(/-/g, '');
+            const timeStr = now.toTimeString().slice(0,8).replace(/:/g, '');
+            const fileName = `patwari_girdawari_report_${dateStr}_${timeStr}.html`;
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification(`Survey report downloaded as ${fileName}`);
+        }
+
+        // NEW: PDF Export Function
+        function exportPDFReport() {
+            // Generate the report first
+            generateSurveyReport();
+            
+            // Show print dialog for PDF
+            const printContent = document.getElementById('printReport').innerHTML;
+            const originalContent = document.body.innerHTML;
+            
+            document.body.innerHTML = `
+                <div style="font-family: Arial, sans-serif; padding: 20px;">
+                    <div style="text-align: center; margin-bottom: 20px; border-bottom: 2px solid #000; padding-bottom: 20px;">
+                        <h1 style="color: #2c3e50; margin-bottom: 10px;">Patwari Girdawari Report</h1>
+                        <p style="color: #666;">Generated: <span id="reportDate"></span></p>
+                        <p style="color: #666;">Total Plots: <span id="reportTotalPlots"></span> | Surveyed Plots: <span id="reportSurveyedPlots"></span></p>
+                    </div>
+                    ${printContent}
+                </div>
+            `;
+            
+            // Trigger print
+            window.print();
+            
+            // Restore original content
+            setTimeout(() => {
+                document.body.innerHTML = originalContent;
+                // Reload the map if needed
+                if (map && map.invalidateSize) {
+                    setTimeout(() => map.invalidateSize(), 100);
+                }
+            }, 100);
+        }
+
+        function generateSurveyReport() {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('en-IN');
+            const timeStr = now.toLocaleTimeString('en-IN');
+            
+            // Set report header info
+            document.getElementById('reportDate').textContent = `${dateStr} ${timeStr}`;
+            document.getElementById('reportTotalPlots').textContent = Object.keys(allPlotsData).length;
+            document.getElementById('reportSurveyedPlots').textContent = Object.keys(data).filter(id => data[id] && data[id].crops && data[id].crops.length > 0).length;
+            
+            // Generate plot-wise table with Excel-like borders
+            let tableHTML = `
+                <table class="excel-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 5%;">Sr.</th>
+                            <th style="width: 15%;">Mustil//Killa</th>
+                            <th style="width: 12%;">Kanal_R/Marla_R Area</th>
+                            <th style="width: 12%;">Polygon Area</th>
+                            <th style="width: 20%;">Crops Sown (Hindi)</th>
+                            <th style="width: 20%;">Crops Sown (English)</th>
+                            <th style="width: 16%;">Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody>`;
+            
+            // Sort plots by Mustil and Killa
+            const sortedPlots = Object.keys(allPlotsData).sort((a, b) => {
+                const [mustilA, killaA] = a.split('//');
+                const [mustilB, killaB] = b.split('//');
+                
+                // Convert to numbers for proper sorting
+                const numMustilA = parseInt(mustilA) || 0;
+                const numKillaA = parseInt(killaA) || 0;
+                const numMustilB = parseInt(mustilB) || 0;
+                const numKillaB = parseInt(killaB) || 0;
+                
+                if (numMustilA !== numMustilB) {
+                    return numMustilA - numMustilB;
+                }
+                return numKillaA - numKillaB;
+            });
+            
+            // Crop summary data
+            const cropSummaryData = {};
+            
+            sortedPlots.forEach((plotId, index) => {
+                const plot = allPlotsData[plotId];
+                const surveyed = plot.surveyedData || data[plotId];
+                const polygonArea = plotAreas[plotId];
+                
+                // Original area from Kanal_R/Marla_R
+                const originalArea = plot.originalArea ? 
+                    `${plot.originalArea.kanal} Kanal ${plot.originalArea.marla} Marla` : 
+                    'Not available';
+                
+                // Polygon area
+                const polyAreaStr = polygonArea ? 
+                    `${polygonArea.kanal} Kanal ${polygonArea.marla} Marla` : 
+                    'Not calculated';
+                
+                // Crops sown - Hindi version
+                let cropsSownHindi = 'Not surveyed';
+                // Crops sown - English version
+                let cropsSownEnglish = 'Not surveyed';
+                
+                if (surveyed && surveyed.crops && surveyed.crops.length > 0) {
+                    const hindiCrops = [];
+                    const englishCrops = [];
+                    
+                    surveyed.crops.forEach(crop => {
+                        const cropInfo = cropConfig[crop.type] || { hindi: crop.type, english: crop.type };
+                        
+                        // Hindi name with area
+                        let hindiName = cropInfo.hindi;
+                        if (crop.type === 'सब्जियां' && crop.variety) {
+                            hindiName = crop.variety;
+                        }
+                        hindiCrops.push(`<div class="hindi-text">${hindiName} - ${crop.area.kanal}K ${crop.area.marla}M</div>`);
+                        
+                        // English name with area
+                        let englishName = cropInfo.english;
+                        if (crop.type === 'सब्जियां' && crop.variety) {
+                            englishName = `${crop.variety} (Vegetable)`;
+                        }
+                        englishCrops.push(`${englishName} - ${crop.area.kanal}K ${crop.area.marla}M`);
+                        
+                        // Add to crop summary
+                        const cropKey = crop.variety ? `${crop.type}:${crop.variety}` : crop.type;
+                        if (!cropSummaryData[cropKey]) {
+                            cropSummaryData[cropKey] = { 
+                                hindi: crop.type === 'सब्जियां' && crop.variety ? crop.variety : cropInfo.hindi,
+                                english: cropInfo.english,
+                                variety: crop.variety,
+                                kanal: 0, 
+                                marla: 0, 
+                                count: 0 
+                            };
+                        }
+                        cropSummaryData[cropKey].kanal += crop.area.kanal;
+                        cropSummaryData[cropKey].marla += crop.area.marla;
+                        cropSummaryData[cropKey].count++;
+                    });
+                    
+                    cropsSownHindi = hindiCrops.join('');
+                    cropsSownEnglish = englishCrops.join('<br>');
+                }
+                
+                // Remarks
+                const remarks = surveyed && surveyed.remarks ? surveyed.remarks : '-';
+                
+                tableHTML += `
+                    <tr>
+                        <td style="text-align: center;">${index + 1}</td>
+                        <td style="text-align: center; font-weight: bold;">${plotId}</td>
+                        <td style="text-align: center;">${originalArea}</td>
+                        <td style="text-align: center;">${polyAreaStr}</td>
+                        <td>${cropsSownHindi}</td>
+                        <td>${cropsSownEnglish}</td>
+                        <td>${remarks}</td>
+                    </tr>`;
+            });
+            
+            tableHTML += `</tbody></table>`;
+            document.getElementById('reportTable').innerHTML = tableHTML;
+            
+            // Generate crop-wise summary with Excel-like borders
+            let cropSummaryHTML = `
+                <table class="excel-table">
+                    <thead>
+                        <tr>
+                            <th>Crop Name (Hindi)</th>
+                            <th>Crop Name (English)</th>
+                            <th>Variety</th>
+                            <th>Total Area (Kanal)</th>
+                            <th>Total Area (Marla)</th>
+                            <th>Plot Count</th>
+                        </tr>
+                    </thead>
+                    <tbody>`;
+            
+            // Calculate totals
+            let totalKanal = 0;
+            let totalMarla = 0;
+            let totalPlots = 0;
+            
+            // Sort crops by Hindi name
+            const sortedCrops = Object.values(cropSummaryData).sort((a, b) => a.hindi.localeCompare(b.hindi));
+            
+            sortedCrops.forEach((data) => {
+                // Convert excess marla to kanal
+                let kanal = data.kanal;
+                let marla = data.marla;
+                
+                if (marla >= 20) {
+                    kanal += Math.floor(marla / 20);
+                    marla = marla % 20;
+                }
+                
+                totalKanal += kanal;
+                totalMarla += marla;
+                totalPlots += data.count;
+                
+                cropSummaryHTML += `
+                    <tr>
+                        <td class="hindi-text">${data.hindi}</td>
+                        <td>${data.english}</td>
+                        <td style="text-align: center;">${data.variety || '-'}</td>
+                        <td style="text-align: center;">${kanal}</td>
+                        <td style="text-align: center;">${marla}</td>
+                        <td style="text-align: center;">${data.count}</td>
+                    </tr>`;
+            });
+            
+            // Add total row
+            if (totalMarla >= 20) {
+                totalKanal += Math.floor(totalMarla / 20);
+                totalMarla = totalMarla % 20;
+            }
+            
+            cropSummaryHTML += `
+                <tr style="background-color: #e8f4fd;">
+                    <td colspan="3" style="text-align: right; font-weight: bold;">Grand Total</td>
+                    <td style="text-align: center; font-weight: bold;">${totalKanal}</td>
+                    <td style="text-align: center; font-weight: bold;">${totalMarla}</td>
+                    <td style="text-align: center; font-weight: bold;">${totalPlots}</td>
+                </tr>`;
+            
+            cropSummaryHTML += `</tbody></table>`;
+            document.getElementById('cropSummary').innerHTML = cropSummaryHTML;
+        }
+
+        // 8. EXPORT KML WITH PROPER LABELS
+        function exportKML() {
+            if (!geoLayer) {
+                alert("No map data to export");
+                return;
+            }
+            
+            const surveyedPlots = Object.keys(data).filter(id => data[id] && data[id].crops && data[id].crops.length > 0).length;
+            if (surveyedPlots === 0) {
+                if (!confirm("No plots surveyed yet. Export anyway?")) {
+                    return;
+                }
+            }
+            
+            showNotification('Generating KML file...');
+            
+            const now = new Date();
+            const dateStr = now.toISOString().slice(0,10);
+            const timeStr = now.toTimeString().slice(0,8).replace(/:/g, '-');
+            
+            let kml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document>
+    <name>Patwari Girdawari - ${dateStr}</name>
+    <description><![CDATA[
+        <h1>Patwari Girdawari Report</h1>
+        <p>Generated: ${now.toLocaleString()}</p>
+        <p>Total Plots: ${Object.keys(originalAreas).length}</p>
+        <p>Surveyed Plots: ${surveyedPlots}</p>
+        <p>Area Source: Kanal_R/Marla_R columns with Polygon verification</p>
+        <p>Designed and crafted by Deepak</p>
+    ]]></description>
+    
+    <!-- Styles -->
+    <Style id="unsurveyedStyle">
+        <LineStyle><color>ff3b82f6</color><width>2</width></LineStyle>
+        <PolyStyle><color>1a3b82f6</color><fill>1</fill></PolyStyle>
+    </Style>
+    
+    <Style id="multiCropStyle">
+        <LineStyle><color>ff8b5cf6</color><width>2</width></LineStyle>
+        <PolyStyle><color>668b5cf6</color><fill>1</fill></PolyStyle>
+    </Style>`;
+            
+            // Add crop styles
+            Object.values(cropConfig).forEach((config) => {
+                const color = config.color;
+                const rgb = hexToKMLColor(color);
+                kml += `
+    <Style id="${config.hindi}Style">
+        <LineStyle><color>${rgb}</color><width>2</width></LineStyle>
+        <PolyStyle><color>66${rgb.substring(2)}</color><fill>1</fill></PolyStyle>
+    </Style>`;
+            });
+            
+            // Style for labels
+            kml += `
+    <Style id="plotIdLabelStyle">
+        <IconStyle><scale>0</scale></IconStyle>
+        <LabelStyle>
+            <color>ffffffff</color>
+            <scale>1.0</scale>
+            <bgColor>80000000</bgColor>
+        </LabelStyle>
+    </Style>
+    
+    <Style id="cropNameLabelStyle">
+        <IconStyle><scale>0</scale></IconStyle>
+        <LabelStyle>
+            <color>ff00ffff</color>
+            <scale>0.8</scale>
+            <bgColor>80000000</bgColor>
+        </LabelStyle>
+    </Style>`;
+            
+            // Process each plot
+            geoLayer.eachLayer(function(layer) {
+                const feature = layer.feature;
+                const id = feature.properties._id;
+                const plotData = data[id];
+                const originalArea = originalAreas[id];
+                const polygonArea = plotAreas[id];
+                
+                // Get polygon coordinates
+                const latlngs = layer.getLatLngs();
+                let ring;
+                
+                if (Array.isArray(latlngs[0]) && Array.isArray(latlngs[0][0])) {
+                    ring = latlngs[0][0];
+                } else if (Array.isArray(latlngs[0])) {
+                    ring = latlngs[0];
+                } else {
+                    ring = latlngs;
+                }
+                
+                // Convert to KML coordinates
+                const coordsStr = ring.map(ll => `${ll.lng},${ll.lat},0`).join(' ');
+                
+                // Get label position
+                const labelPos = labelPositions[id] || [0, 0];
+                
+                // Calculate position for crop label (slightly below plot ID)
+                const cropLabelLng = labelPos[0];
+                const cropLabelLat = labelPos[1] - 0.0001; // Small offset below
+                
+                // Determine style and description
+                let styleUrl = "#unsurveyedStyle";
+                let description = "Not surveyed";
+                let areaStr = originalArea ? `${originalArea.kanal} Kanal ${originalArea.marla} Marla` : "Area not available";
+                let polygonAreaStr = polygonArea ? `${polygonArea.kanal} Kanal ${polygonArea.marla} Marla` : "Not calculated";
+                let cropLabelText = "";
+                
+                if (plotData && plotData.crops && plotData.crops.length > 0) {
+                    if (plotData.crops.length === 1) {
+                        const crop = plotData.crops[0];
+                        const cropInfo = cropConfig[crop.type] || { hindi: crop.type, english: '' };
+                        styleUrl = "#" + cropInfo.hindi + "Style";
+                        
+                        let displayName = cropInfo.hindi;
+                        if (crop.type === 'सब्जियां' && crop.variety) {
+                            displayName = crop.variety;
+                        }
+                        
+                        description = `${displayName} (${cropInfo.english}) - ${crop.area.kanal}K ${crop.area.marla}M`;
+                        areaStr = `${crop.area.kanal} Kanal ${crop.area.marla} Marla`;
+                        cropLabelText = `${displayName} ${crop.area.kanal}K ${crop.area.marla}M`;
+                    } else {
+                        styleUrl = "#multiCropStyle";
+                        description = "Multiple crops: " + plotData.crops.map(c => {
+                            const cropInfo = cropConfig[c.type] || { hindi: c.type, english: '' };
+                            let displayName = cropInfo.hindi;
+                            if (c.type === 'सब्जियां' && c.variety) {
+                                displayName = c.variety;
+                            }
+                            return `${displayName} (${cropInfo.english}) - ${c.area.kanal}K ${c.area.marla}M`;
+                        }).join(", ");
+                        const totalArea = calculateTotalCropArea(plotData.crops);
+                        areaStr = `${totalArea.kanal} Kanal ${totalArea.marla} Marla`;
+                        
+                        // Create label text with first 2 crops
+                        let labelText = "";
+                        plotData.crops.slice(0, 2).forEach((crop, idx) => {
+                            let displayName = '';
+                            if (crop.type === 'सब्जियां' && crop.variety) {
+                                displayName = crop.variety;
+                            } else {
+                                const cropInfo = cropConfig[crop.type] || { hindi: crop.type, english: '' };
+                                displayName = cropInfo.hindi;
+                            }
+                            
+                            if (idx > 0) labelText += ", ";
+                            labelText += `${displayName} ${crop.area.kanal}K ${crop.area.marla}M`;
+                        });
+                        if (plotData.crops.length > 2) {
+                            labelText += ` +${plotData.crops.length - 2}`;
+                        }
+                        cropLabelText = labelText;
+                    }
+                }
+                
+                // Create polygon placemark
+                kml += `
+    <Placemark>
+        <name>${id}</name>
+        <description><![CDATA[
+            <h2>Plot: ${id}</h2>
+            <p><b>Status:</b> ${plotData ? "Surveyed" : "Not Surveyed"}</p>
+            <p><b>Original Area (Kanal_R/Marla_R):</b> ${originalArea ? `${originalArea.kanal} Kanal ${originalArea.marla} Marla` : "Not available"}</p>
+            <p><b>Polygon Calculated Area:</b> ${polygonAreaStr}</p>
+            <p><b>Survey Details:</b> ${description}</p>
+            <p><b>Surveyed Area:</b> ${areaStr}</p>
+            <p><b>Remarks:</b> ${plotData && plotData.remarks ? plotData.remarks : "None"}</p>
+            <p><b>Survey Date:</b> ${dateStr}</p>
+        ]]></description>
+        <styleUrl>${styleUrl}</styleUrl>
+        <Polygon>
+            <outerBoundaryIs>
+                <LinearRing>
+                    <coordinates>${coordsStr}</coordinates>
+                </LinearRing>
+            </outerBoundaryIs>
+        </Polygon>
+    </Placemark>`;
+                
+                // Create TWO SEPARATE LABEL Placemarks
+                // First: Plot ID label
+                kml += `
+    <Placemark>
+        <name>${id}</name>
+        <description><![CDATA[Plot ID: ${id}]]></description>
+        <styleUrl>#plotIdLabelStyle</styleUrl>
+        <Point>
+            <coordinates>${labelPos[0]},${labelPos[1]},0</coordinates>
+        </Point>
+    </Placemark>`;
+                
+                // Second: Crop name label (only if there's a crop)
+                if (cropLabelText) {
+                    kml += `
+    <Placemark>
+        <name>${cropLabelText}</name>
+        <description><![CDATA[Crop: ${description}]]></description>
+        <styleUrl>#cropNameLabelStyle</styleUrl>
+        <Point>
+            <coordinates>${cropLabelLng},${cropLabelLat},0</coordinates>
+        </Point>
+    </Placemark>`;
+                }
+            });
+            
+            kml += `
+</Document>
+</kml>`;
+            
+            // Download file
+            const blob = new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `patwari_girdawari_${dateStr}_${timeStr}.kml`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification(`${surveyedPlots} surveyed plots exported to KML`);
+        }
+
+        function hexToKMLColor(hex) {
+            const r = hex.substring(1, 3);
+            const g = hex.substring(3, 5);
+            const b = hex.substring(5, 7);
+            return `ff${b}${g}${r}`;
+        }
+
+        function showNotification(message, type = 'success') {
+            // Remove existing notification
+            const existing = document.querySelector('.notification-toast');
+            if (existing) existing.remove();
+            
+            // Create new notification
+            const notification = document.createElement('div');
+            notification.className = `notification-toast fixed top-4 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-lg shadow-lg z-[2001] text-sm font-bold transition-all duration-300 opacity-0`;
+            notification.textContent = message;
+            notification.style.transform = 'translate(-50%, -20px)';
+            
+            if (type === 'error') {
+                notification.style.background = '#ef4444';
+                notification.style.color = 'white';
+            } else if (type === 'warning') {
+                notification.style.background = '#f59e0b';
+                notification.style.color = 'white';
+            } else {
+                notification.style.background = '#10b981';
+                notification.style.color = 'white';
+            }
+            
+            document.body.appendChild(notification);
+            
+            // Animate in
+            setTimeout(() => {
+                notification.style.opacity = '1';
+                notification.style.transform = 'translate(-50%, 0)';
+            }, 10);
+            
+            // Remove after delay
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transform = 'translate(-50%, -20px)';
+                setTimeout(() => {
+                    if (notification.parentNode) notification.remove();
+                }, 300);
+            }, 3000);
+        }
+
+        function clearAllData() {
+            if (confirm('Clear all survey data?')) {
+                data = {};
+                localStorage.removeItem('patwariSurveyData');
+                
+                // Update map display
+                if (geoLayer) {
+                    geoLayer.eachLayer(function(layer) {
+                        layer.setStyle(getPolygonStyle(layer.feature.properties._id));
+                    });
+                }
+                
+                // Update labels
+                Object.keys(originalAreas).forEach(plotId => {
+                    updatePlotLabel(plotId);
+                });
+                
+                updateStats();
+                showNotification('All data cleared');
+            }
+        }
+
+        function showHelp() {
+            alert(`Patwari Girdawari Pro - Help Guide
+
+1. Area Data:
+   • Polygon Area: Calculated from shape geometry
+   • Kanal_R/Marla_R Area: Official record area from database columns
+   • Both areas displayed for comparison
+   • Marla rounded to whole number (0-19)
+   • 1 Acre = 8 Kanal = 160 Marla
+
+2. Southern Haryana Crops (Hindi/English):
+   • गेहूं / Wheat (Green color)
+   • सरसों / Mustard (Yellow color)
+   • गन्ना / Sugarcane
+   • बाजरा / Pearl Millet
+   • चना / Chickpea
+   • मूंगफली / Groundnut
+   • ज्वार / Sorghum
+   • सब्जियां / Vegetables (with name input)
+   • खाली / Fallow
+
+3. Polygon Colors:
+   • Single crop: Shows crop color (Green for wheat, Yellow for mustard)
+   • Two crops: Shows blended color of both crops
+   • Multiple crops: Purple color
+
+4. Labels:
+   • Plot ID shown in yellow
+   • Crop name WITH area in Hindi (e.g., "गेहूं 2K 0M")
+   • For vegetables, shows only the vegetable name with area (e.g., "Carrot 2K 0M")
+   • Multiple crops: Shows first crop with area, second crop with area
+
+5. Vegetables:
+   • Click "सब्जियां" button to enter vegetable name
+   • Enter specific vegetable name (e.g., Carrot, Tomato, Potato, Onion)
+   • Vegetable name will be displayed instead of "सब्जियां"
+   • Appears in reports and labels
+
+6. Multi-Crop Entry System:
+   • Enable multi-crop mode with toggle switch
+   • Select a crop → remaining area auto-filled
+   • Edit area if needed → add crop
+   • Next crop selection auto-fills remaining area
+   • Shows used vs remaining area in real-time
+   • Prevents exceeding total plot area
+
+7. GPS Location:
+   • Click "Locate" button to get your current position
+   • Shows accuracy circle around your location
+   • Click "Clear GPS" button to remove location marker
+   • Requires location permission from browser
+
+8. Download Report:
+   • Excel Report: Downloads as HTML file with Excel-like borders
+   • PDF Report: Opens print dialog for PDF creation
+   • Contains all plot and crop information
+   • Includes remarks column
+   • Bilingual (Hindi and English)
+
+9. KML Export:
+   • Plot ID as main label
+   • Crop name WITH area below plot ID
+   • Different colors for clarity
+   • Description includes both Polygon and Kanal_R/Marla_R areas
+
+10. Tools:
+    • Download survey report (HTML file)
+    • Export to PDF
+    • Clear all data
+    • Save/Load projects
+    • Add/Edit remarks for plots
+    • GPS location tracking
+    • Clear GPS marker`);
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            // Load saved data
+            try {
+                const savedData = localStorage.getItem('patwariSurveyData');
+                if (savedData) {
+                    data = JSON.parse(savedData);
+                }
+                
+                const savedAllPlots = localStorage.getItem('patwariAllPlotsData');
+                if (savedAllPlots) {
+                    allPlotsData = JSON.parse(savedAllPlots);
+                }
+            } catch (e) {
+                console.log('No saved data found');
+            }
+            
+            // Keyboard shortcuts
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    closeModal();
+                    closeTools();
+                    closeRemarksModal();
+                }
+                if (e.key === ' ' && map) {
+                    e.preventDefault();
+                    locateUser();
+                }
+                if (e.ctrlKey && e.key === 'e') {
+                    e.preventDefault();
+                    exportKML();
+                }
+                if (e.ctrlKey && e.key === 'd') {
+                    e.preventDefault();
+                    downloadSurveyReport();
+                }
+                if (e.ctrlKey && e.key === 'p') {
+                    e.preventDefault();
+                    exportPDFReport();
+                }
+                if (e.ctrlKey && e.key === 's') {
+                    e.preventDefault();
+                    saveProject();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
